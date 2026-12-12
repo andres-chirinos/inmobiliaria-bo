@@ -1,0 +1,38 @@
+{
+  "fields": [
+    {
+      "name": "code",
+      "type": "string",
+      "description": "Código canónico de la clasificación",
+      "constraints": { "required": true, "unique": true }
+    },
+    {
+      "name": "label",
+      "type": "string",
+      "description": "Denominación oficial en español",
+      "constraints": { "required": true }
+    },
+    {
+      "name": "parent_code",
+      "type": "string",
+      "description": "Código padre jerárquico opcional"
+    },
+    {
+      "name": "valid_from",
+      "type": "date",
+      "description": "Fecha de inicio de vigencia (YYYY-MM-DD)",
+      "constraints": { "required": true }
+    },
+    {
+      "name": "valid_to",
+      "type": "date",
+      "description": "Fecha exclusiva de fin de vigencia; nulo si está vigente"
+    },
+    {
+      "name": "notes",
+      "type": "string",
+      "description": "Notas metodológicas o alcance de la categoría"
+    }
+  ],
+  "primaryKey": "code"
+}

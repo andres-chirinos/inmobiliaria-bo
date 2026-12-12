@@ -1,0 +1,17 @@
+{
+  "fields": [
+    { "name": "snapshot_date", "type": "date", "description": "Fecha UTC de la observación diaria (YYYY-MM-DD)", "constraints": { "required": true } },
+    { "name": "listing_uid", "type": "string", "description": "Clave del aviso (<source>:<source_id>)", "constraints": { "required": true } },
+    { "name": "source", "type": "string", "description": "Código del portal de origen", "constraints": { "required": true } },
+    { "name": "operation", "type": "string", "description": "Modalidad de operación normalizada", "constraints": { "required": true } },
+    { "name": "property_type", "type": "string", "description": "Tipo de inmueble normalizado", "constraints": { "required": true } },
+    { "name": "department_code", "type": "string", "description": "Código INE DPA de departamento (01 a 09)" },
+    { "name": "price", "type": "number", "description": "Precio publicado en la moneda original" },
+    { "name": "currency", "type": "string", "description": "Moneda publicada (BOB o USD)" },
+    { "name": "price_bob", "type": "number", "description": "Precio en BOB" },
+    { "name": "price_usd", "type": "number", "description": "Precio en USD" },
+    { "name": "exchange_rate_source", "type": "number", "description": "Tipo de cambio reportado por el portal" },
+    { "name": "area_m2", "type": "number", "description": "Superficie representativa en m²" }
+  ],
+  "primaryKey": ["snapshot_date", "listing_uid"]
+}

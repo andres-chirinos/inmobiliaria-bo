@@ -1,0 +1,14 @@
+{
+  "schema_version": "0.3",
+  "concept_id": "classifications/tipos_inmueble",
+  "resources": [
+    {
+      "id": "tipos-inmueble-csv-l0",
+      "access_kind": "tabular-descriptor",
+      "distribution_ref": "classifications/tipos_inmueble.csv",
+      "contract_ref": "classifications/classification.schema.json",
+      "connector_id": "duckdb-tabular",
+      "max_bytes_hint": 65536
+    }
+  ]
+}

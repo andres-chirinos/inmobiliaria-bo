@@ -1,0 +1,14 @@
+{
+  "schema_version": "0.3",
+  "concept_id": "classifications/departamentos",
+  "resources": [
+    {
+      "id": "departamentos-csv-l0",
+      "access_kind": "tabular-descriptor",
+      "distribution_ref": "classifications/departamentos.csv",
+      "contract_ref": "classifications/classification.schema.json",
+      "connector_id": "duckdb-tabular",
+      "max_bytes_hint": 65536
+    }
+  ]
+}

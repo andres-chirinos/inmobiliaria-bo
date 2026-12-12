@@ -1,0 +1,30 @@
+{
+  "schema_version": "0.3",
+  "concept_id": "datasets/listings",
+  "resources": [
+    {
+      "id": "listings-parquet-l0",
+      "access_kind": "tabular-descriptor",
+      "distribution_ref": "https://raw.githubusercontent.com/andres-chirinos/inmobiliaria-bo/main/data/listings.parquet",
+      "contract_ref": "datasets/listings.schema.json",
+      "connector_id": "duckdb-tabular",
+      "max_bytes_hint": 1048576
+    },
+    {
+      "id": "listings-csv-l0",
+      "access_kind": "tabular-descriptor",
+      "distribution_ref": "https://raw.githubusercontent.com/andres-chirinos/inmobiliaria-bo/main/data/listings.csv",
+      "contract_ref": "datasets/listings.schema.json",
+      "connector_id": "duckdb-tabular",
+      "max_bytes_hint": 3283168
+    },
+    {
+      "id": "price-history-parquet-l0",
+      "access_kind": "tabular-descriptor",
+      "distribution_ref": "https://raw.githubusercontent.com/andres-chirinos/inmobiliaria-bo/main/data/price_history.parquet",
+      "contract_ref": "datasets/price_history.schema.json",
+      "connector_id": "duckdb-tabular",
+      "max_bytes_hint": 1048576
+    }
+  ]
+}

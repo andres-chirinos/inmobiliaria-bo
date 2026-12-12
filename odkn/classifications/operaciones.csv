@@ -1,0 +1,7 @@
+code,label,parent_code,valid_from,valid_to,notes
+alquiler,Alquiler,,2026-01-01,,Arrendamiento mensual o periódico de inmueble (renta)
+anticretico,Anticrético,,2026-01-01,,Contrato real boliviano de uso por depósito reembolsable sin canon mensual
+venta,Venta,,2026-01-01,,Transferencia definitiva de propiedad
+alquiler_temporal,Alquiler temporal,,2026-01-01,,Arrendamiento de corta estancia o vacacional
+preventa,Preventa,,2026-01-01,,Comercialización en planos o construcción
+otro,Otro,,2026-01-01,,Modalidad no clasificada o mixta

@@ -1,0 +1,14 @@
+{
+  "schema_version": "0.3",
+  "concept_id": "classifications/fuentes",
+  "resources": [
+    {
+      "id": "fuentes-csv-l0",
+      "access_kind": "tabular-descriptor",
+      "distribution_ref": "classifications/fuentes.csv",
+      "contract_ref": "classifications/classification.schema.json",
+      "connector_id": "duckdb-tabular",
+      "max_bytes_hint": 65536
+    }
+  ]
+}

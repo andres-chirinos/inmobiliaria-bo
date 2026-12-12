@@ -1,0 +1,150 @@
+name: Extraer Oferta Inmobiliaria Bolivia (ODKN)
+
+on:
+  schedule:
+    # Diario a las 06:00 UTC (02:00 hora de Bolivia, UTC-4)
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+    inputs:
+      sources:
+        description: "Fuentes a ejecutar ('all' o lista separada por comas: c21,alfa,remax,infocasas,bieninmuebles,elitegroup)"
+        required: false
+        default: "all"
+      operations:
+        description: "Operaciones ('all' o lista: alquiler,anticretico,venta,alquiler_temporal,preventa)"
+        required: false
+        default: "all"
+      max_pages:
+        description: "Tope opcional de páginas por fuente/operación (vacío = extracción completa)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: extract-real-estate-bo
+  cancel-in-progress: false
+
+jobs:
+  extract:
+    name: Extraer ${{ matrix.source }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        source:
+          - c21
+          - alfa
+          - remax
+          - infocasas
+          - bieninmuebles
+          - elitegroup
+    steps:
+      - name: Verificar si la fuente está seleccionada
+        id: filter
+        env:
+          INPUT_SOURCES: ${{ github.event.inputs.sources || 'all' }}
+          CURRENT_SOURCE: ${{ matrix.source }}
+        run: |
+          if [ "$INPUT_SOURCES" = "all" ] || echo ",$INPUT_SOURCES," | grep -q ",$CURRENT_SOURCE,"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repositorio
+        if: steps.filter.outputs.run == 'true'
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Configurar Python 3.12
+        if: steps.filter.outputs.run == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: requirements.txt
+
+      - name: Instalar dependencias mínimas
+        if: steps.filter.outputs.run == 'true'
+        run: pip install -r requirements.txt
+
+      - name: Ejecutar extractor ${{ matrix.source }}
+        if: steps.filter.outputs.run == 'true'
+        env:
+          INPUT_OPS: ${{ github.event.inputs.operations || 'all' }}
+          INPUT_MAX_PAGES: ${{ github.event.inputs.max_pages || '' }}
+        run: |
+          ARGS="--source ${{ matrix.source }} --operations ${INPUT_OPS} --delay 0.3 --fail-on-error"
+          if [ -n "$INPUT_MAX_PAGES" ]; then
+            ARGS="${ARGS} --max-pages ${INPUT_MAX_PAGES}"
+          fi
+          python -m extractors.run $ARGS
+
+      - name: Subir snapshot crudo de ${{ matrix.source }}
+        if: steps.filter.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: raw-${{ matrix.source }}
+          path: |
+            data/raw/${{ matrix.source }}.parquet
+            data/raw/${{ matrix.source }}.csv
+          if-no-files-found: warn
+          retention-days: 3
+
+  consolidate-and-publish:
+    name: Consolidar dataset y sincronizar ODKN
+    needs: extract
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: requirements.txt
+
+      - name: Instalar dependencias y validador ODKN
+        run: |
+          pip install -r requirements.txt
+          pip install "git+https://github.com/andres-chirinos/odkn.git#subdirectory=usecases/odkn/python"
+
+      - name: Descargar snapshots de los extractores exitosos
+        uses: actions/download-artifact@v4
+        with:
+          path: data/raw
+          pattern: raw-*
+          merge-multiple: true
+
+      - name: Consolidar tablas y sincronizar metadatos ODKN
+        run: python -m extractors.run --consolidate --sync-odkn
+
+      - name: Validar bundle ODKN v0.3/v0.4
+        run: |
+          OUT=$(odkn validate odkn --json)
+          echo "$OUT"
+          test "$OUT" = "[]"
+
+      - name: Commit y push de datos actualizados
+        run: |
+          git config user.name "datamesh-bot"
+          git config user.email "bot@datosbolivia.org"
+          git add data/ odkn/
+          if git diff --cached --quiet; then
+            echo "Sin cambios para publicar."
+            exit 0
+          fi
+          TODAY=$(date -u +%Y-%m-%d)
+          git commit -m "chore(data): actualización oferta inmobiliaria Bolivia (${TODAY}) y metadatos ODKN"
+          git push origin main

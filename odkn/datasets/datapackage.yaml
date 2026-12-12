@@ -1,0 +1,21 @@
+profile: data-package
+name: inmobiliaria-bo-listings
+title: Oferta Inmobiliaria de Bolivia (Alquiler, Anticrético y Venta)
+license: CC-BY-4.0
+resources:
+  - name: listings_parquet
+    path: https://raw.githubusercontent.com/andres-chirinos/inmobiliaria-bo/main/data/listings.parquet
+    format: parquet
+    mediatype: application/vnd.apache.parquet
+    schema: listings.schema.json
+  - name: listings_csv
+    path: https://raw.githubusercontent.com/andres-chirinos/inmobiliaria-bo/main/data/listings.csv
+    format: csv
+    mediatype: text/csv
+    encoding: utf-8
+    schema: listings.schema.json
+  - name: price_history
+    path: https://raw.githubusercontent.com/andres-chirinos/inmobiliaria-bo/main/data/price_history.parquet
+    format: parquet
+    mediatype: application/vnd.apache.parquet
+    schema: price_history.schema.json

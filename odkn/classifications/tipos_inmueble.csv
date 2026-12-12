@@ -1,0 +1,12 @@
+code,label,parent_code,valid_from,valid_to,notes
+departamento,Departamento,,2026-01-01,,Incluye departamentos estándar, monoambientes, garzonieres, penthouses y dúplex
+casa,Casa,,2026-01-01,,Casas independientes, en condominio o chalets
+terreno,Terreno,,2026-01-01,,Lotes urbanos, terrenos comerciales, agrícolas o parcelas
+oficina,Oficina,,2026-01-01,,Oficinas y consultorios
+local_comercial,Local comercial,,2026-01-01,,Tiendas, locales y espacios comerciales
+galpon,Galpón o depósito,,2026-01-01,,Galpones, bodegas, naves industriales y bauleras
+edificio,Edificio,,2026-01-01,,Edificios completos, multifamiliares, hoteles y proyectos
+quinta,Quinta o finca,,2026-01-01,,Casas de campo, quintas y propiedades rurales recreativas
+habitacion,Habitación,,2026-01-01,,Habitaciones o cuartos individuales
+parqueo,Parqueo o garaje,,2026-01-01,,Estacionamientos y garajes individuales
+otro,Otro,,2026-01-01,,Otros inmuebles no clasificados

@@ -1,0 +1,46 @@
+name: Validar Extractores y Bundle ODKN
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-validate:
+    name: Pruebas unitarias y conformidad ODKN v0.3/v0.4
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: requirements.txt
+
+      - name: Instalar dependencias, pytest y CLI ODKN
+        run: |
+          pip install -r requirements.txt pytest
+          git clone --depth 1 https://github.com/andres-chirinos/odkn.git /tmp/odkn-ref
+          pip install -e /tmp/odkn-ref/usecases/odkn/python
+
+      - name: Ejecutar pruebas unitarias
+        run: pytest -v
+
+      - name: Validar conformidad estricta OKF v0.3
+        run: python3 /tmp/odkn-ref/skills/okf-generate/scripts/validate.py --strict odkn
+
+      - name: Validar conformidad estricta ODKN v0.3/v0.4
+        run: |
+          OUT=$(odkn validate odkn --json)
+          echo "$OUT"
+          test "$OUT" = "[]"

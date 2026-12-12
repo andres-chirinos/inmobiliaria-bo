@@ -1,0 +1,29 @@
+profile: data-package
+name: inmobiliaria-bo-classifications
+title: Clasificaciones Controladas del Mercado Inmobiliario de Bolivia
+license: CC-BY-4.0
+resources:
+  - name: departamentos
+    path: departamentos.csv
+    format: csv
+    mediatype: text/csv
+    encoding: utf-8
+    schema: classification.schema.json
+  - name: operaciones
+    path: operaciones.csv
+    format: csv
+    mediatype: text/csv
+    encoding: utf-8
+    schema: classification.schema.json
+  - name: tipos_inmueble
+    path: tipos_inmueble.csv
+    format: csv
+    mediatype: text/csv
+    encoding: utf-8
+    schema: classification.schema.json
+  - name: fuentes
+    path: fuentes.csv
+    format: csv
+    mediatype: text/csv
+    encoding: utf-8
+    schema: classification.schema.json
