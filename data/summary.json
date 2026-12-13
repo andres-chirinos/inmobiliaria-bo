@@ -1,37 +1,37 @@
 {
-  "generated_at": "2026-12-12T22:22:39Z",
-  "snapshot_date": "2026-12-12",
-  "total_listings": 4186,
-  "price_history_rows": 4175,
+  "generated_at": "2026-12-13T20:38:35Z",
+  "snapshot_date": "2026-12-13",
+  "total_listings": 17580,
+  "price_history_rows": 21454,
   "by_source": {
-    "alfa": 107,
+    "alfa": 5104,
     "bieninmuebles": 259,
-    "c21": 3145,
+    "c21": 6076,
     "elitegroup": 263,
     "infocasas": 234,
-    "remax": 178
+    "remax": 5644
   },
   "by_operation": {
-    "alquiler": 898,
+    "alquiler": 2426,
     "alquiler_temporal": 45,
-    "anticretico": 249,
+    "anticretico": 390,
     "preventa": 30,
-    "venta": 2964
+    "venta": 14689
   },
   "by_department": {
-    "Beni": 315,
-    "Chuquisaca": 226,
-    "Cochabamba": 620,
-    "La Paz": 523,
-    "Oruro": 76,
-    "Potosí": 39,
-    "Santa Cruz": 2172,
+    "Beni": 429,
+    "Chuquisaca": 400,
+    "Cochabamba": 5439,
+    "La Paz": 1629,
+    "Oruro": 222,
+    "Potosí": 51,
+    "Santa Cruz": 9100,
     "Sin especificar": 2,
-    "Tarija": 213
+    "Tarija": 308
   },
   "by_currency": {
-    "BOB": 1609,
-    "USD": 2577
+    "BOB": 5073,
+    "USD": 12507
   },
-  "with_coordinates": 4070
+  "with_coordinates": 12467
 }
