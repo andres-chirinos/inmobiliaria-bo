@@ -15,7 +15,7 @@ tags:
 status: stable
 generated:
   by: inmobiliaria-bo-etl/0.1
-  at: '2026-12-19T11:26:20Z'
+  at: '2026-12-20T11:32:57Z'
 sources:
 - id: c21-bo
   resource: https://c21.com.bo/
@@ -52,7 +52,7 @@ x-odkn:
   coverage:
     temporal:
       start: '2026-12-12'
-      end: '2026-12-19'
+      end: '2026-12-20'
       accrual_periodicity: P1D
     spatial_bbox:
     - -69.64
@@ -78,20 +78,20 @@ x-odkn:
     title: Table Schema v2.0 de price_history (12 columnas)
   distributions:
   - ref: https://raw.githubusercontent.com/andres-chirinos/inmobiliaria-bo/main/data/listings.parquet
-    sha256: 6f31322c4b15471103b624a615486f893201f7e4fac042a6bfbc30bf1b1f68ec
-    byte_size: 2174404
+    sha256: 211566b1c760697ba6b1a1c30c103472ebe611346a03b4e153dbbabdf31bf333
+    byte_size: 2176394
     media_type: application/vnd.apache.parquet
     format: parquet
     title: Catálogo consolidado más reciente (Parquet)
   - ref: https://raw.githubusercontent.com/andres-chirinos/inmobiliaria-bo/main/data/listings.csv
-    sha256: da17a4a77c0d25b3e798586dfab866229b5e32789568e5bfd8213f0f5dda5631
-    byte_size: 10517902
+    sha256: 50b8a72f6a72d626e3553467bf969220e8b69a7958267fb56a8f742289fa7b9d
+    byte_size: 10525699
     media_type: text/csv
     format: csv
     title: Catálogo consolidado más reciente (CSV)
   - ref: https://raw.githubusercontent.com/andres-chirinos/inmobiliaria-bo/main/data/price_history.parquet
-    sha256: b7ad7462628982931b4cf76a5ff725e8717147c16f78b899d07bd1c32754141f
-    byte_size: 1470260
+    sha256: e65f1c5d8d5e08a4e694eec2c1e25f55c9327bbf860ac0d590c264502390b4af
+    byte_size: 1676563
     media_type: application/vnd.apache.parquet
     format: parquet
     title: Serie histórica diaria de precios por inmueble (Parquet)
