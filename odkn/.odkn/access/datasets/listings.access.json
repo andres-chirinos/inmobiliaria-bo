@@ -8,7 +8,7 @@
       "distribution_ref": "https://raw.githubusercontent.com/andres-chirinos/inmobiliaria-bo/main/data/listings.parquet",
       "contract_ref": "datasets/listings.schema.json",
       "connector_id": "duckdb-tabular",
-      "max_bytes_hint": 2756366
+      "max_bytes_hint": 4360304
     },
     {
       "id": "listings-csv-l0",
@@ -16,7 +16,7 @@
       "distribution_ref": "https://raw.githubusercontent.com/andres-chirinos/inmobiliaria-bo/main/data/listings.csv",
       "contract_ref": "datasets/listings.schema.json",
       "connector_id": "duckdb-tabular",
-      "max_bytes_hint": 13290666
+      "max_bytes_hint": 21031268
     },
     {
       "id": "price-history-parquet-l0",
@@ -24,7 +24,7 @@
       "distribution_ref": "https://raw.githubusercontent.com/andres-chirinos/inmobiliaria-bo/main/data/price_history.parquet",
       "contract_ref": "datasets/price_history.schema.json",
       "connector_id": "duckdb-tabular",
-      "max_bytes_hint": 3606946
+      "max_bytes_hint": 4040910
     }
   ]
 }
