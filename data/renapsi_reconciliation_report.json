@@ -1,0 +1,30 @@
+{
+  "generated_at": "2026-12-24T23:54:10Z",
+  "snapshot_date": "2026-12-24",
+  "extraction": {
+    "api_total": 967,
+    "corporate_count": 96,
+    "unipersonal_excluded_count": 871,
+    "unipersonal_nit_length_histogram": {
+      "6": 1,
+      "7": 704,
+      "8": 81,
+      "9": 5,
+      "10": 75,
+      "11": 5
+    },
+    "unique_ids_match_total": true,
+    "complete_universe_verified": true,
+    "method": "wildcard",
+    "details_fetched": 96,
+    "details_failed": 0,
+    "agentes_vinculados_rows": 148
+  },
+  "privacy": {
+    "unipersonal_records_withheld": 871,
+    "pii_redacted_agency_emails": 0,
+    "pii_redacted_agency_phones": 0
+  },
+  "crosswalk": null,
+  "fuzzy_candidates": []
+}
