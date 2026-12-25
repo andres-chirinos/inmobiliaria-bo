@@ -130,9 +130,9 @@ jobs:
       - name: Consolidar tablas y sincronizar metadatos ODKN
         run: python -m extractors.run --consolidate --sync-odkn
 
-      - name: Validar bundle ODKN v0.3/v0.4
+      - name: Validar bundle ODKN v0.3/v0.4 y crosswalks
         run: |
-          OUT=$(odkn validate odkn --json)
+          OUT=$(odkn validate --check-crosswalk --strict --json odkn)
           echo "$OUT"
           test "$OUT" = "[]"
 
@@ -147,4 +147,12 @@ jobs:
           fi
           TODAY=$(date -u +%Y-%m-%d)
           git commit -m "chore(data): actualización oferta inmobiliaria Bolivia (${TODAY}) y metadatos ODKN"
-          git push origin main
+          for attempt in 1 2 3; do
+            if git push origin main; then
+              exit 0
+            fi
+            echo "Reintento de push ${attempt}/3 tras rebase..."
+            git pull --rebase origin main
+          done
+          echo "No se pudo publicar tras 3 intentos." >&2
+          exit 1

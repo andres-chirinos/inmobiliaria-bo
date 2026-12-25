@@ -1,0 +1,103 @@
+name: Extraer Padrón Corporativo RENAPSI (ODKN)
+
+on:
+  schedule:
+    # Semanal los domingos a las 03:00 UTC (sábado 23:00 BOT), sin solapamiento con extract-real-estate.yml
+    - cron: "0 3 * * 0"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Modo de extracción ('wildcard' o 'fallback')"
+        required: false
+        default: "wildcard"
+      delay:
+        description: "Pausa base en segundos entre peticiones por ruta"
+        required: false
+        default: "6.1"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: extract-renapsi-bo
+  cancel-in-progress: false
+
+jobs:
+  extract-renapsi:
+    name: Extraer RENAPSI corporativo, crosswalk y validar ODKN
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: pyproject.toml
+
+      - name: Instalar paquete inmobiliaria-bo y validador ODKN
+        run: |
+          pip install -e ".[dev,mcp]"
+          git clone --depth 1 https://github.com/andres-chirinos/odkn.git /tmp/odkn-ref
+          pip install "odkn @ git+https://github.com/andres-chirinos/odkn.git@03e9f60#subdirectory=usecases/odkn/python"
+
+      - name: Extraer snapshot corporativo RENAPSI y reconstruir crosswalk
+        env:
+          INPUT_MODE: ${{ github.event.inputs.mode || 'wildcard' }}
+          INPUT_DELAY: ${{ github.event.inputs.delay || '6.1' }}
+        run: |
+          trap 'rm -rf /tmp/renapsi-ckpt' EXIT
+          python -m extractors.renapsi \
+            --output-dir data \
+            --checkpoint-dir /tmp/renapsi-ckpt \
+            --mode "${INPUT_MODE}" \
+            --delay "${INPUT_DELAY}"
+          rm -rf /tmp/renapsi-ckpt
+          python -m extractors.renapsi_crosswalk --repo-root .
+          python -c "from pathlib import Path; from extractors.sync_odkn import sync_bundle; sync_bundle(Path('.'))"
+          odkn schema-index odkn
+
+      - name: Validar conformidad estricta OKF v0.3
+        run: python3 /tmp/odkn-ref/skills/okf-generate/scripts/validate.py --strict odkn
+
+      - name: Validar conformidad estricta ODKN v0.3/v0.4 y crosswalks
+        run: |
+          OUT=$(odkn validate --check-crosswalk --strict --json odkn)
+          echo "$OUT"
+          test "$OUT" = "[]"
+
+      - name: Verificar índice de esquemas ODKN
+        run: odkn schema-index --check odkn
+
+      - name: Commit y push acotado de snapshot RENAPSI y ODKN
+        run: |
+          git config user.name "datamesh-bot"
+          git config user.email "bot@datosbolivia.org"
+          git add \
+            data/renapsi_empresas.csv \
+            data/renapsi_empresas.parquet \
+            data/renapsi_agentes_vinculados.csv \
+            data/renapsi_agentes_vinculados.parquet \
+            data/renapsi_reconciliation_report.json \
+            odkn/
+          if git diff --cached --quiet; then
+            echo "Sin cambios RENAPSI para publicar."
+            exit 0
+          fi
+          TODAY=$(date -u +%Y-%m-%d)
+          git commit -m "chore(data): actualización padrón corporativo RENAPSI (${TODAY}) y crosswalk ODKN"
+          for attempt in 1 2 3; do
+            if git push origin main; then
+              exit 0
+            fi
+            echo "Reintento de push ${attempt}/3 tras rebase..."
+            git pull --rebase origin main
+          done
+          echo "No se pudo publicar tras 3 intentos." >&2
+          exit 1
