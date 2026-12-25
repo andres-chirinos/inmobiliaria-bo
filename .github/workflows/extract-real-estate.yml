@@ -118,7 +118,7 @@ jobs:
       - name: Instalar dependencias y validador ODKN
         run: |
           pip install -r requirements.txt
-          pip install "git+https://github.com/andres-chirinos/odkn.git#subdirectory=usecases/odkn/python"
+          pip install "odkn @ git+https://github.com/andres-chirinos/odkn.git@03e9f601a94bf77fa917ea3f260674589fae1bfa#subdirectory=usecases/odkn/python"
 
       - name: Descargar snapshots de los extractores exitosos
         uses: actions/download-artifact@v4
@@ -128,7 +128,11 @@ jobs:
           merge-multiple: true
 
       - name: Consolidar tablas y sincronizar metadatos ODKN
-        run: python -m extractors.run --consolidate --sync-odkn
+        run: |
+          python -m extractors.run --consolidate --sync-odkn
+          python -m extractors.renapsi_crosswalk --repo-root .
+          python -m extractors.sync_odkn --repo-root .
+          odkn schema-index --check odkn
 
       - name: Validar bundle ODKN v0.3/v0.4 y crosswalks
         run: |
@@ -152,7 +156,11 @@ jobs:
               exit 0
             fi
             echo "Reintento de push ${attempt}/3 tras rebase..."
-            git pull --rebase origin main
+            if ! git pull --rebase origin main; then
+              git rebase --abort || true
+              echo "Error o conflicto en git pull --rebase (intento ${attempt}/3)." >&2
+              exit 1
+            fi
           done
           echo "No se pudo publicar tras 3 intentos." >&2
           exit 1
