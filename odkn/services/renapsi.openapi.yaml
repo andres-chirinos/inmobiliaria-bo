@@ -1,0 +1,520 @@
+openapi: 3.1.0
+info:
+  title: API Pública RENAPSI — Ventanilla Única de Trámites
+  version: 1.0.0
+  description: |
+    Contrato OpenAPI 3.1.0 del backend público REST (`certificaciones-backend v1.0.0`, NestJS)
+    correspondiente al **Registro Nacional de Proveedores de Servicios Inmobiliarios (RENAPSI)**
+    del Ministerio de Producción Sostenible, Medio Ambiente y Agua — VCLIyDUC (entidad `DGDDUC`).
+
+    **Notas operativas verificadas (2026-12-24):**
+    - Sin autenticación ni CAPTCHA (`withCredentials: false`).
+    - Límite de tasa (`@nestjs/throttler`): `10 req / 60s` por ruta y por réplica (2 réplicas
+      observadas detrás de balanceador). Respuestas `429` incluyen `Retry-After: 60`.
+    - Coincidencia en `/publico/renapsi/empresas`: `ILIKE` por subcadena (insensible a mayúsculas,
+      sensible a acentos, mínimo 3 caracteres tras recorte). Los comodines SQL `%` y `_` no están
+      escapados en el backend observado; los extractores deben detectar cambios si se corrige.
+    - Anomalía de paginación en `limite=5` y `limite=6`: omite filas cuya `razonSocial` contiene
+      comillas dobles (`"`) y puede duplicar filas en el borde de página. Use siempre `limite=100`,
+      deduplique por `id` (UUID) y verifique `len(unique_ids) == datos.total`.
+    - **Privacidad (`unipersonal: true`):** el listado público `/empresas` expone registros de
+      empresas unipersonales con nombres de personas naturales y NIT de longitud de cédula de
+      identidad (7–8 dígitos) o derivados (10 dígitos). El snapshot público `TLP:CLEAR` excluye
+      `unipersonal: true` y conserva únicamente personas jurídicas (`unipersonal: false`).
+    - **Protección de datos (`/agentes`):** *"Por protección de datos personales, los agentes se
+      consultan únicamente por su número de documento exacto."* No almacene en caché ni registre
+      números de documento (`CI`/`CIE`) en bitácoras.
+  contact:
+    name: Unidad de Tecnologías de la Información y Servicios Digitales (UTISD)
+    email: contacto@produccion.gob.bo
+    url: https://certificaciones.produccion.gob.bo/renapsi
+servers:
+  - url: https://certificaciones-api.produccion.gob.bo/api
+    description: Servidor público de producción RENAPSI (sin autenticación)
+tags:
+  - name: Empresas
+    description: Búsqueda paginada y detalle de empresas registradas en RENAPSI.
+  - name: Agentes
+    description: Consulta puntual de agentes inmobiliarios por documento exacto (CI/CIE).
+paths:
+  /publico/renapsi/empresas:
+    get:
+      operationId: listarEmpresasRenapsi
+      summary: Buscar empresas registradas en RENAPSI
+      description: |
+        Búsqueda parcial por subcadena (`ILIKE`, insensible a mayúsculas, sensible a acentos)
+        sobre `nit` o `razonSocial`. Rechaza parámetros desconocidos (`forbidNonWhitelisted`).
+        Use `limite=100` para evitar la anomalía de omisión de comillas observada en `limite=5/6`.
+      tags:
+        - Empresas
+      parameters:
+        - name: filtro
+          in: query
+          required: true
+          description: Subcadena de búsqueda (NIT o razón social), longitud mínima 3 tras recorte.
+          schema:
+            type: string
+            minLength: 3
+          example: inm
+        - name: limite
+          in: query
+          required: false
+          description: Tamaño de página entre 5 y 100 (por defecto 5; se recomienda 100).
+          schema:
+            type: integer
+            minimum: 5
+            maximum: 100
+            default: 5
+          example: 100
+        - name: pagina
+          in: query
+          required: false
+          description: Número de página (base 1).
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+          example: 1
+      responses:
+        "200":
+          description: Consulta exitosa de empresas registradas.
+          headers:
+            X-Ratelimit-Limit:
+              $ref: "#/components/headers/X-Ratelimit-Limit"
+            X-Ratelimit-Remaining:
+              $ref: "#/components/headers/X-Ratelimit-Remaining"
+            X-Ratelimit-Reset:
+              $ref: "#/components/headers/X-Ratelimit-Reset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmpresasListResponse"
+              example:
+                finalizado: true
+                mensaje: Registros obtenidos con éxito.
+                datos:
+                  total: 1
+                  filas:
+                    - id: 1c6ecce9-7253-4aa0-a0a8-f99e08ebd570
+                      razonSocial: "\"INMOBILIARIA PLUSCORP \" S.R.L."
+                      nit: "410864027"
+                      vigente: true
+                      fechaVigencia: "2027-12-31"
+                      unipersonal: false
+        "400":
+          description: Error de validación (filtro < 3 chars, parámetros inválidos o desconocidos).
+          headers:
+            X-Ratelimit-Limit:
+              $ref: "#/components/headers/X-Ratelimit-Limit"
+            X-Ratelimit-Remaining:
+              $ref: "#/components/headers/X-Ratelimit-Remaining"
+            X-Ratelimit-Reset:
+              $ref: "#/components/headers/X-Ratelimit-Reset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                finalizado: false
+                codigo: 400
+                timestamp: 1798155215
+                mensaje: Ingrese al menos 3 caracteres del NIT o la razón social.
+        "429":
+          description: Límite de tasa excedido (10 req / 60s por ruta y por réplica).
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/Retry-After"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                finalizado: false
+                codigo: 429
+                timestamp: 1798155215
+                mensaje: "ThrottlerException: Too Many Requests"
+  /publico/renapsi/empresas/{id}:
+    get:
+      operationId: obtenerEmpresaRenapsi
+      summary: Obtener detalle y agentes vinculados de una empresa RENAPSI
+      description: |
+        Devuelve metadatos de vigencia y la lista actual de agentes vinculados (nombre completo y
+        fecha `desde`, sin número de documento ni UUID del agente). El identificador `id` debe ser
+        un UUID (no se acepta NIT). El campo `id` no se repite dentro de `datos`.
+      tags:
+        - Empresas
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Identificador UUID de la empresa en RENAPSI.
+          schema:
+            type: string
+            format: uuid
+          example: 1c6ecce9-7253-4aa0-a0a8-f99e08ebd570
+      responses:
+        "200":
+          description: Detalle de empresa obtenido correctamente.
+          headers:
+            X-Ratelimit-Limit:
+              $ref: "#/components/headers/X-Ratelimit-Limit"
+            X-Ratelimit-Remaining:
+              $ref: "#/components/headers/X-Ratelimit-Remaining"
+            X-Ratelimit-Reset:
+              $ref: "#/components/headers/X-Ratelimit-Reset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmpresaDetailResponse"
+        "400":
+          description: Identificador `id` no es un UUID válido.
+          headers:
+            X-Ratelimit-Limit:
+              $ref: "#/components/headers/X-Ratelimit-Limit"
+            X-Ratelimit-Remaining:
+              $ref: "#/components/headers/X-Ratelimit-Remaining"
+            X-Ratelimit-Reset:
+              $ref: "#/components/headers/X-Ratelimit-Reset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                finalizado: false
+                codigo: 400
+                timestamp: 1798155215
+                mensaje: "La solicitud no se puede completar, existen errores de validación.id debe ser un UUID."
+        "404":
+          description: Empresa no encontrada.
+          headers:
+            X-Ratelimit-Limit:
+              $ref: "#/components/headers/X-Ratelimit-Limit"
+            X-Ratelimit-Remaining:
+              $ref: "#/components/headers/X-Ratelimit-Remaining"
+            X-Ratelimit-Reset:
+              $ref: "#/components/headers/X-Ratelimit-Reset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                finalizado: false
+                codigo: 404
+                timestamp: 1798155215
+                mensaje: No se encontró la empresa.
+        "429":
+          description: Límite de tasa excedido (10 req / 60s por ruta y por réplica).
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/Retry-After"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /publico/renapsi/agentes:
+    get:
+      operationId: consultarAgenteRenapsi
+      summary: Consultar agente inmobiliario por documento exacto (CI/CIE)
+      description: |
+        Consulta puntual únicamente por tipo y número de documento exacto. Rechaza parámetros
+        desconocidos (`forbidNonWhitelisted`). Por protección de datos personales, no existe
+        listado ni búsqueda parcial; no almacene en caché ni registre `nroDocumento`.
+
+        Nota: el esquema de respuesta `200 OK` fue extraído del bundle JS público del portal
+        (`renapsi-9e1b9dbe70c9203e.js`) sin invocar el endpoint con documentos reales de ciudadanos.
+      tags:
+        - Agentes
+      parameters:
+        - name: tipoDocumento
+          in: query
+          required: true
+          description: |
+            Tipo de documento de identidad:
+            - `CI`: Cédula de identidad
+            - `CIE`: CI de extranjero (Cédula de identidad de extranjero)
+          schema:
+            type: string
+            enum:
+              - CI
+              - CIE
+          example: CI
+        - name: nroDocumento
+          in: query
+          required: true
+          description: |
+            Número de documento exacto (longitud validada entre 4 y 10 caracteres; admite
+            complemento alfanumérico opcional como `-1A` o prefijo `E-`).
+          schema:
+            type: string
+            minLength: 4
+            maxLength: 10
+          example: "00000000"
+      responses:
+        "200":
+          description: Agente encontrado (esquema derivado del cliente frontend público).
+          headers:
+            X-Ratelimit-Limit:
+              $ref: "#/components/headers/X-Ratelimit-Limit"
+            X-Ratelimit-Remaining:
+              $ref: "#/components/headers/X-Ratelimit-Remaining"
+            X-Ratelimit-Reset:
+              $ref: "#/components/headers/X-Ratelimit-Reset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgenteDetailResponse"
+        "400":
+          description: Tipo o número de documento inválido o parámetro desconocido.
+          headers:
+            X-Ratelimit-Limit:
+              $ref: "#/components/headers/X-Ratelimit-Limit"
+            X-Ratelimit-Remaining:
+              $ref: "#/components/headers/X-Ratelimit-Remaining"
+            X-Ratelimit-Reset:
+              $ref: "#/components/headers/X-Ratelimit-Reset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No se encontró un agente registrado con ese documento.
+          headers:
+            X-Ratelimit-Limit:
+              $ref: "#/components/headers/X-Ratelimit-Limit"
+            X-Ratelimit-Remaining:
+              $ref: "#/components/headers/X-Ratelimit-Remaining"
+            X-Ratelimit-Reset:
+              $ref: "#/components/headers/X-Ratelimit-Reset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                finalizado: false
+                codigo: 404
+                timestamp: 1798155215
+                mensaje: No se encontró un agente inmobiliario registrado en RENAPSI con ese documento.
+        "429":
+          description: Límite de tasa excedido (10 req / 60s por ruta y por réplica).
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/Retry-After"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+components:
+  headers:
+    X-Ratelimit-Limit:
+      description: Límite máximo de solicitudes por ventana (10).
+      schema:
+        type: integer
+        example: 10
+    X-Ratelimit-Remaining:
+      description: Solicitudes restantes en la ventana actual de la réplica atendida (0..9).
+      schema:
+        type: integer
+        minimum: 0
+        example: 9
+    X-Ratelimit-Reset:
+      description: Segundos restantes hasta el reinicio de la ventana de límite de tasa.
+      schema:
+        type: integer
+        minimum: 0
+        example: 60
+    Retry-After:
+      description: Segundos de espera recomendados tras recibir HTTP 429 (observado `60`).
+      schema:
+        type: integer
+        example: 60
+  schemas:
+    EmpresaResumen:
+      type: object
+      required:
+        - id
+        - razonSocial
+        - nit
+        - vigente
+        - fechaVigencia
+        - unipersonal
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Identificador UUID de la empresa en RENAPSI.
+        razonSocial:
+          type: string
+          description: Razón social registrada (puede contener comillas dobles o espacios múltiples).
+        nit:
+          type: string
+          description: NIT numérico (9 dígitos para personas jurídicas; 6–11 dígitos en unipersonales).
+        vigente:
+          type: boolean
+          description: Indica si el registro RENAPSI se encuentra vigente.
+        fechaVigencia:
+          type: string
+          format: date
+          description: Fecha ISO YYYY-MM-DD de vigencia o vencimiento.
+        unipersonal:
+          type: boolean
+          description: Indica si corresponde a empresa unipersonal (`true`) o persona jurídica (`false`).
+    AgenteVinculado:
+      type: object
+      required:
+        - nombre
+        - desde
+      properties:
+        nombre:
+          type: string
+          description: Nombre completo del agente vinculado (sin número de documento ni UUID).
+        desde:
+          type: string
+          format: date
+          description: Fecha ISO YYYY-MM-DD de inicio de vinculación con la empresa.
+    EmpresaDetalle:
+      type: object
+      required:
+        - razonSocial
+        - nit
+        - vigente
+        - fechaVigencia
+        - unipersonal
+        - agentes
+      properties:
+        razonSocial:
+          type: string
+          description: Razón social registrada.
+        nit:
+          type: string
+          description: Número de Identificación Tributaria (NIT).
+        vigente:
+          type: boolean
+          description: Estado de vigencia del registro.
+        fechaVigencia:
+          type: string
+          format: date
+          description: Fecha ISO YYYY-MM-DD de vigencia o vencimiento.
+        unipersonal:
+          type: boolean
+          description: Indica si es empresa unipersonal.
+        agentes:
+          type: array
+          description: Lista sin orden garantizado de agentes vinculados actualmente (vacía si no tiene).
+          items:
+            $ref: "#/components/schemas/AgenteVinculado"
+    EmpresaVinculada:
+      type: object
+      required:
+        - razonSocial
+        - nit
+        - desde
+      properties:
+        razonSocial:
+          type: string
+          description: Razón social de la empresa vinculada.
+        nit:
+          type: string
+          description: NIT de la empresa vinculada.
+        desde:
+          type: string
+          format: date
+          description: Fecha ISO YYYY-MM-DD desde la cual el agente está vinculado.
+    AgenteDetalle:
+      type: object
+      required:
+        - nombre
+        - vigente
+        - fechaVigencia
+        - empresas
+      properties:
+        nombre:
+          type: string
+          description: Nombre completo del agente inmobiliario.
+        vigente:
+          type: boolean
+          description: Estado de vigencia de la inscripción del agente.
+        fechaVigencia:
+          type: string
+          format: date
+          description: Fecha ISO YYYY-MM-DD de vigencia o vencimiento.
+        empresas:
+          type: array
+          description: Empresas vinculadas actualmente (vacía si trabaja de forma independiente).
+          items:
+            $ref: "#/components/schemas/EmpresaVinculada"
+    EmpresasListDatos:
+      type: object
+      required:
+        - total
+        - filas
+      properties:
+        total:
+          type: integer
+          minimum: 0
+          description: Cantidad total de registros que coinciden con `filtro`.
+        filas:
+          type: array
+          items:
+            $ref: "#/components/schemas/EmpresaResumen"
+    EmpresasListResponse:
+      type: object
+      required:
+        - finalizado
+        - mensaje
+        - datos
+      properties:
+        finalizado:
+          type: boolean
+          const: true
+        mensaje:
+          type: string
+        datos:
+          $ref: "#/components/schemas/EmpresasListDatos"
+    EmpresaDetailResponse:
+      type: object
+      required:
+        - finalizado
+        - mensaje
+        - datos
+      properties:
+        finalizado:
+          type: boolean
+          const: true
+        mensaje:
+          type: string
+        datos:
+          $ref: "#/components/schemas/EmpresaDetalle"
+    AgenteDetailResponse:
+      type: object
+      required:
+        - finalizado
+        - mensaje
+        - datos
+      properties:
+        finalizado:
+          type: boolean
+          const: true
+        mensaje:
+          type: string
+        datos:
+          $ref: "#/components/schemas/AgenteDetalle"
+    ErrorResponse:
+      type: object
+      required:
+        - finalizado
+        - codigo
+        - timestamp
+        - mensaje
+      properties:
+        finalizado:
+          type: boolean
+          const: false
+        codigo:
+          type: integer
+          description: Código de estado HTTP del error (400, 404, 429).
+        timestamp:
+          type: integer
+          description: Marca temporal del error en segundos Unix (a diferencia de `/api/estado`, en milisegundos).
+        mensaje:
+          type: string
+          description: Mensaje de error en español (los errores de validación se concatenan con `" | "`).

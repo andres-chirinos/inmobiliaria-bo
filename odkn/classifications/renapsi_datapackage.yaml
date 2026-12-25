@@ -1,0 +1,17 @@
+profile: data-package
+name: inmobiliaria-bo-renapsi-classifications
+title: Clasificaciones de Reconciliación Agencias Listings y Empresas RENAPSI
+license: CC-BY-4.0
+resources:
+  - name: agencias_listings
+    path: agencias_listings.csv
+    format: csv
+    mediatype: text/csv
+    encoding: utf-8
+    schema: classification.schema.json
+  - name: renapsi_empresas
+    path: renapsi_empresas.csv
+    format: csv
+    mediatype: text/csv
+    encoding: utf-8
+    schema: classification.schema.json

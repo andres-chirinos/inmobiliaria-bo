@@ -1,0 +1,10 @@
+{
+  "schema_version": "0.3",
+  "concept_id": "services/renapsi_agentes",
+  "authoritative": false,
+  "access_tier_hint": "L0",
+  "client_guardrails": {
+    "allow_external_llm_context": false,
+    "has_personal_data": true
+  }
+}

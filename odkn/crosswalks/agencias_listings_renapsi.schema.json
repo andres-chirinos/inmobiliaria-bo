@@ -1,0 +1,41 @@
+{
+  "$schema": "https://specs.frictionlessdata.io/schemas/table-schema.json",
+  "fields": [
+    {
+      "name": "source_code",
+      "type": "string",
+      "description": "Código determinístico de agencia en listings (classifications/agencias_listings.csv, formato ag_<12hex>)",
+      "constraints": { "required": true }
+    },
+    {
+      "name": "target_code",
+      "type": "string",
+      "description": "NIT corporativo en RENAPSI (classifications/renapsi_empresas.csv); vacío únicamente cuando cardinality = 1:0",
+      "constraints": { "required": false }
+    },
+    {
+      "name": "valid_from",
+      "type": "date",
+      "description": "Fecha inclusiva de inicio de vigencia del mapeo (YYYY-MM-DD)",
+      "constraints": { "required": true }
+    },
+    {
+      "name": "valid_to",
+      "type": "date",
+      "description": "Fecha exclusiva de fin de vigencia; vacío si está vigente",
+      "constraints": { "required": false }
+    },
+    {
+      "name": "cardinality",
+      "type": "string",
+      "description": "Cardinalidad estricta del vínculo (1:1, N:1 o 1:0 para no registradas/ambiguas/redactadas)",
+      "constraints": { "required": true, "enum": ["1:1", "1:N", "N:1", "M:N", "1:0", "0:1"] }
+    },
+    {
+      "name": "rule_ref",
+      "type": "string",
+      "description": "Ruta dentro del bundle a la regla metodológica de reconciliación",
+      "constraints": { "required": true, "pattern": "^/rules/[a-z0-9][a-z0-9._-]*\\.md$" }
+    }
+  ]
+}

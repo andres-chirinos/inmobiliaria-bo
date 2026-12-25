@@ -13,6 +13,7 @@ x-odkn:
     dct: "http://purl.org/dc/terms/"
     dcat: "http://www.w3.org/ns/dcat#"
     skos: "http://www.w3.org/2004/02/skos/core#"
+    xkos: "http://rdf-vocabulary.ddialliance.org/xkos#"
     prov: "http://www.w3.org/ns/prov#"
     wd: "https://www.wikidata.org/wiki/"
     schema: "https://schema.org/"
@@ -25,16 +26,18 @@ x-odkn:
 
 # Mercado Inmobiliario de Bolivia (Alquiler, Anticrético y Venta)
 
-Paquete de conocimiento y datos abiertos estructurado según **OKF v0.3** y **ODKN v0.3/v0.4** (`github.com/andres-chirinos/odkn`). Reúne avisos públicos de alquiler, anticrético, venta, alquiler temporal y preventa en los nueve departamentos de Bolivia, actualizados automáticamente mediante extractores ligeros en GitHub Actions.
+Paquete de conocimiento y datos abiertos estructurado según **OKF v0.3** y **ODKN v0.3/v0.4** (`github.com/andres-chirinos/odkn`). Reúne avisos públicos de alquiler, anticrético, venta, alquiler temporal y preventa en los nueve departamentos de Bolivia, actualizados automáticamente mediante extractores ligeros en GitHub Actions, junto con la capa híbrida (`data-service` + snapshot corporativo) del Padrón Público **RENAPSI**.
 
 ## Contenidos del Bundle
 
-* [Datasets](datasets/index.md) - Catálogo consolidado (`listings`) e historial longitudinal de precios (`price_history`).
-* [Clasificaciones](classifications/index.md) - Vocabularios controlados de departamentos (INE DPA), operaciones, tipos de inmueble y fuentes.
-* [Variables](variables/index.md) - Definiciones semánticas Contract-First de las variables clave del mercado inmobiliario.
+* [Servicios (`data-service`)](services/index.md) - Endpoints REST públicos en vivo del Padrón RENAPSI (empresas y consulta puntual de agentes por CI/CIE) con contrato OpenAPI 3.1.0.
+* [Datasets](datasets/index.md) - Catálogo consolidado (`listings`), historial longitudinal (`price_history`) y snapshots corporativos RENAPSI (`renapsi_empresas`, `renapsi_agentes_vinculados`).
+* [Clasificaciones](classifications/index.md) - Vocabularios controlados de departamentos (INE DPA), operaciones, tipos de inmueble, fuentes, agencias de portales y empresas jurídicas RENAPSI.
+* [Crosswalks](crosswalks/index.md) - Correspondencia conservadora estricta (`1:1`, `N:1`, `1:0`) entre agencias publicadas en portales y empresas jurídicas RENAPSI.
+* [Variables](variables/index.md) - Definiciones semánticas Contract-First de las variables clave del mercado inmobiliario e índice de esquemas.
 * [Conceptos](concepts/index.md) - Glosario semántico del mercado inmobiliario boliviano (incluyendo anticrético).
-* [Reglas Analíticas](rules/index.md) - Reglas metodológicas sobre monedas (BOB/USD), tipo de cambio y deduplicación entre portales.
-* [Cómputos Sancionados](computations/index.md) - Consultas DuckDB reproducibles para calcular medianas de alquiler y precio por metro cuadrado.
+* [Reglas Analíticas](rules/index.md) - Reglas metodológicas sobre monedas (BOB/USD), tipo de cambio y reconciliación conservadora con RENAPSI.
+* [Cómputos Sancionados](computations/index.md) - Consultas DuckDB reproducibles para medianas de alquiler y cobertura formal RENAPSI del mercado.
 
 ## Registro de Curación
 

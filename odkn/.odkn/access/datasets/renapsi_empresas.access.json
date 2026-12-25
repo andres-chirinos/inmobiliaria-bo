@@ -1,0 +1,22 @@
+{
+  "schema_version": "0.3",
+  "concept_id": "datasets/renapsi_empresas",
+  "resources": [
+    {
+      "id": "renapsi-empresas-parquet-l0",
+      "access_kind": "tabular-descriptor",
+      "distribution_ref": "https://raw.githubusercontent.com/andres-chirinos/inmobiliaria-bo/main/data/renapsi_empresas.parquet",
+      "contract_ref": "datasets/renapsi_empresas.schema.json",
+      "connector_id": "duckdb-tabular",
+      "max_bytes_hint": 1048576
+    },
+    {
+      "id": "renapsi-empresas-csv-l0",
+      "access_kind": "tabular-descriptor",
+      "distribution_ref": "https://raw.githubusercontent.com/andres-chirinos/inmobiliaria-bo/main/data/renapsi_empresas.csv",
+      "contract_ref": "datasets/renapsi_empresas.schema.json",
+      "connector_id": "duckdb-tabular",
+      "max_bytes_hint": 1048576
+    }
+  ]
+}

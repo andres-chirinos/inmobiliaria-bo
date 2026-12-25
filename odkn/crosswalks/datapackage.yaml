@@ -1,0 +1,11 @@
+profile: data-package
+name: crosswalk-agencias-listings-renapsi
+title: Crosswalk Agencias en Listings a Empresas Jurídicas RENAPSI
+license: CC-BY-4.0
+resources:
+  - name: agencias_listings_renapsi
+    path: agencias_listings_renapsi.csv
+    format: csv
+    mediatype: text/csv
+    encoding: utf-8
+    schema: agencias_listings_renapsi.schema.json
