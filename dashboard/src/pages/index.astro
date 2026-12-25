@@ -1,0 +1,398 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+<BaseLayout
+  title="Resumen"
+  eyebrow="Mercado inmobiliario de Bolivia"
+  subtitle="Panorama integrado de oferta digital activa, rotación de precios, tenencia habitacional y entorno cambiario."
+  active="resumen"
+>
+  <div class="control-bar">
+    <div class="control-group">
+      <span class="control-label">Valuación</span>
+      <div class="tab-strip" role="group" aria-label="Tipo de cambio de valuación">
+        <button type="button" class="tab-btn" data-fx="mercado" aria-pressed="true">Mercado</button>
+        <button type="button" class="tab-btn" data-fx="fijo" aria-pressed="false">Fijo</button>
+      </div>
+    </div>
+    <span id="fx-caption" class="card-desc" style="margin:0;"></span>
+  </div>
+
+  <section class="kpi-strip" aria-label="Indicadores principales">
+    <div class="kpi-cell">
+      <p class="kpi-label">Avisos activos</p>
+      <p class="kpi-value" id="kpi-avisos">—</p>
+      <p class="kpi-note" id="kpi-avisos-note">En 6 portales públicos</p>
+    </div>
+    <div class="kpi-cell">
+      <p class="kpi-label">Mediana venta / m²</p>
+      <p class="kpi-value" id="kpi-m2">—</p>
+      <p class="kpi-note" id="kpi-m2-note">Referencia en dólares</p>
+    </div>
+    <div class="kpi-cell">
+      <p class="kpi-label">Dolarización</p>
+      <p class="kpi-value" id="kpi-usd">—</p>
+      <p class="kpi-note" id="kpi-usd-note">Publicados en USD</p>
+    </div>
+    <div class="kpi-cell">
+      <p class="kpi-label">Rotación 10 días</p>
+      <p class="kpi-value" id="kpi-rot">—</p>
+      <p class="kpi-note" id="kpi-rot-note">Salidas sobre total rastreado</p>
+    </div>
+    <div class="kpi-cell">
+      <p class="kpi-label">Vacantes censo</p>
+      <p class="kpi-value" id="kpi-vac">—</p>
+      <p class="kpi-note">Para alquiler o venta (2024)</p>
+    </div>
+    <div class="kpi-cell">
+      <p class="kpi-label">Empresas registro</p>
+      <p class="kpi-value" id="kpi-emp">—</p>
+      <p class="kpi-note" id="kpi-emp-note">Sociedades vigentes</p>
+    </div>
+  </section>
+
+  <div class="grid-12">
+    <article class="card col-7">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Mapa</h2>
+          <p class="card-desc">Distribución departamental de oferta, precios y presión habitacional.</p>
+        </div>
+        <div class="tab-strip" role="group" aria-label="Indicador del mapa">
+          <button type="button" class="tab-btn" data-map-metric="avisos" aria-pressed="true">Oferta</button>
+          <button type="button" class="tab-btn" data-map-metric="m2" aria-pressed="false">Precios</button>
+          <button type="button" class="tab-btn" data-map-metric="presion" aria-pressed="false">Presión</button>
+          <button type="button" class="tab-btn" data-map-metric="credito" aria-pressed="false">Crédito</button>
+        </div>
+      </div>
+      <div class="map-wrap" id="home-map"></div>
+      <div class="map-tooltip" id="home-map-info">
+        Pasa el cursor o haz clic en un departamento para explorar sus cifras.
+      </div>
+    </article>
+
+    <article class="card col-5">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Balance</h2>
+          <p class="card-desc">Peso de cada operación en la oferta digital frente a la tenencia censal.</p>
+        </div>
+      </div>
+      <div class="chart-box" id="ops-chart"></div>
+      <div class="callout" id="balance-callout"></div>
+      <div class="legend-row" style="margin-top:14px;">
+        <a href="oferta/">Explorar oferta →</a>
+        <a href="demanda/">Ver demanda y absorción →</a>
+      </div>
+    </article>
+  </div>
+
+  <div class="grid-12">
+    <article class="card col-6">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Precios</h2>
+          <p class="card-desc">Evolución mensual de referencias cambiarias que inciden en la valuación (2024–2026).</p>
+        </div>
+      </div>
+      <div class="chart-box" id="fx-mini-chart"></div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-swatch" style="background:#b84a39;"></span>Mercado P2P</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#1d4e6e;"></span>Oficial compra</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#c27d2c;"></span>Referencial BCB</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#848c94;"></span>Fijo 6,96</span>
+      </div>
+    </article>
+
+    <article class="card col-6">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Portales</h2>
+          <p class="card-desc">Comparativa de volumen, dolarización, precios y rotación entre fuentes.</p>
+        </div>
+      </div>
+      <div class="sr-only" role="status" id="portales-status"></div>
+      <div tabindex="0" role="region" aria-labelledby="portales-caption" class="table-wrapper">
+        <table id="portales-table" class="editorial-table table-stack">
+          <caption id="portales-caption">Indicadores comparativos por portal inmobiliario</caption>
+          <thead>
+            <tr>
+              <th scope="col" data-type="text">
+                <button type="button" commandfor="portales-table" command="--sort" aria-description="Ordenable">
+                  Portal <span class="sort-icon" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th scope="col" data-type="number" aria-sort="descending">
+                <button type="button" commandfor="portales-table" command="--sort" aria-description="Ordenable">
+                  Avisos <span class="sort-icon" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th scope="col" data-type="number">
+                <button type="button" commandfor="portales-table" command="--sort" aria-description="Ordenable">
+                  USD/m² <span class="sort-icon" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th scope="col" data-type="number">
+                <button type="button" commandfor="portales-table" command="--sort" aria-description="Ordenable">
+                  USD % <span class="sort-icon" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th scope="col" data-type="number">
+                <button type="button" commandfor="portales-table" command="--sort" aria-description="Ordenable">
+                  Rotación <span class="sort-icon" aria-hidden="true"></span>
+                </button>
+              </th>
+            </tr>
+          </thead>
+          <tbody id="portales-tbody"></tbody>
+        </table>
+      </div>
+    </article>
+  </div>
+</BaseLayout>
+
+<script>
+  import * as Plot from "@observablehq/plot";
+  import { renderBoliviaMap } from "../lib/geo.js";
+  import {
+    fmtInt,
+    fmtDec,
+    fmtPct,
+    fmtUsd,
+    fmtFx,
+    initSortableTable,
+    setCell,
+    createBarCell,
+  } from "../lib/ui.js";
+
+  const base = document.body.dataset.base || "/";
+  let fxMode: "mercado" | "fijo" = "mercado";
+  let mapMetric: "avisos" | "m2" | "presion" | "credito" = "avisos";
+
+  async function init() {
+    const [resumen, territorio, demanda] = await Promise.all([
+      fetch(`${base}data/resumen.json`).then((r) => r.json()),
+      fetch(`${base}data/territorio.json`).then((r) => r.json()),
+      fetch(`${base}data/demanda.json`).then((r) => r.json()),
+    ]);
+
+    const fxRef = resumen.tipo_cambio;
+
+    function updateKpis() {
+      const k = resumen.kpis;
+      document.getElementById("kpi-avisos")!.textContent = fmtInt(k.avisos_activos);
+      document.getElementById("kpi-avisos-note")!.textContent = `${fmtInt(k.con_coordenadas)} georreferenciados`;
+      document.getElementById("kpi-m2")!.textContent = fmtUsd(
+        fxMode === "mercado" ? k.venta_m2_mercado : k.venta_m2_fijo
+      );
+      document.getElementById("kpi-m2-note")!.textContent =
+        fxMode === "mercado"
+          ? `A tipo de cambio ${fmtFx(fxRef.oficial_compra)}`
+          : `A paridad fija histórica ${fmtFx(fxRef.fijo_historico)}`;
+      document.getElementById("kpi-usd")!.textContent = fmtPct(k.dolarizacion_pct);
+      document.getElementById("kpi-usd-note")!.textContent = `${fmtInt(k.usd_count)} USD · ${fmtInt(k.bob_count)} Bs`;
+      document.getElementById("kpi-rot")!.textContent = fmtPct(k.rotacion_pct);
+      document.getElementById("kpi-rot-note")!.textContent = `${fmtInt(k.salidas_periodo)} salidas · ${fmtInt(k.rebajas_periodo)} rebajas`;
+      document.getElementById("kpi-vac")!.textContent = fmtInt(k.vacantes_mercado);
+      document.getElementById("kpi-emp")!.textContent = fmtInt(k.empresas_registradas);
+      document.getElementById("kpi-emp-note")!.textContent = `${fmtInt(k.agentes_vinculados)} agentes vinculados`;
+
+      document.getElementById("fx-caption")!.textContent =
+        fxMode === "mercado"
+          ? `Conversión Bs→USD con cotización oficial de compra (${fmtFx(fxRef.oficial_compra)}, ${fxRef.oficial_compra_fecha}).`
+          : `Conversión Bs→USD con paridad fija histórica (${fmtFx(fxRef.fijo_historico)}). Brecha P2P actual: +${fmtDec(fxRef.brecha_vs_fijo_pct)}%.`;
+    }
+
+    function updateMap() {
+      const container = document.getElementById("home-map")!;
+      const info = document.getElementById("home-map-info")!;
+      const keyMap = {
+        avisos: {
+          key: "avisos",
+          palette: "accent",
+          fmt: (v: number) => fmtInt(v),
+          desc: (d: any) =>
+            `${d.departamento}: ${fmtInt(d.avisos)} avisos activos (${fmtDec(d.avisos_por_10k_hab)} por cada 10 mil habitantes).`,
+        },
+        m2: {
+          key: fxMode === "mercado" ? "m2_mercado" : "m2_fijo",
+          palette: "ochre",
+          fmt: (v: number) => (v ? `$${fmtInt(v)}` : "—"),
+          desc: (d: any) =>
+            `${d.departamento}: mediana de ${fmtUsd(fxMode === "mercado" ? d.m2_mercado : d.m2_fijo)}/m² en venta (${fmtPct(d.dolarizacion_pct)} en USD).`,
+        },
+        presion: {
+          key: "presion_alquiler",
+          palette: "danger",
+          fmt: (v: number) => (v ? `${fmtInt(v)}` : "—"),
+          desc: (d: any) =>
+            `${d.departamento}: ${fmtDec(d.presion_alquiler)} hogares en alquiler o anticrético por cada aviso digital disponible.`,
+        },
+        credito: {
+          key: "credito_sector_musd",
+          palette: "accent",
+          fmt: (v: number) => (v ? `${fmtDec(v)}M` : "—"),
+          desc: (d: any) =>
+            `${d.departamento}: USD ${fmtDec(d.credito_sector_musd)} M en crédito a construcción e inmobiliario (${fmtInt(d.prestatarios_sector)} prestatarios, 2021).`,
+        },
+      };
+      const cfg = keyMap[mapMetric];
+      renderBoliviaMap(container, territorio.departamentos, {
+        valueKey: cfg.key,
+        palette: cfg.palette,
+        formatVal: cfg.fmt,
+        onHover: (d: any) => {
+          info.textContent = cfg.desc(d);
+        },
+        onSelect: (d: any) => {
+          window.location.href = `${base}territorio/?depto=${encodeURIComponent(d.sigla)}`;
+        },
+      });
+      const scz = territorio.departamentos.find((d: any) => d.sigla === "SC");
+      if (scz) info.textContent = cfg.desc(scz);
+    }
+
+    function renderOpsChart() {
+      const box = document.getElementById("ops-chart")!;
+      box.replaceChildren();
+      const plot = Plot.plot({
+        width: 440,
+        height: 240,
+        marginLeft: 92,
+        marginRight: 54,
+        marginBottom: 42,
+        style: { background: "transparent", fontSize: "12px" },
+        x: { label: "Avisos activos", grid: true, tickFormat: (d: number) => fmtInt(d) },
+        y: { label: null, domain: resumen.operaciones.map((o: any) => o.nombre) },
+        marks: [
+          Plot.barX(resumen.operaciones, {
+            x: "avisos",
+            y: "nombre",
+            fill: (d: any) =>
+              d.clave === "venta" ? "#1d4e6e" : d.clave === "alquiler" ? "#c27d2c" : "#b84a39",
+            rx: 2,
+          }),
+          Plot.text(resumen.operaciones, {
+            x: "avisos",
+            y: "nombre",
+            text: (d: any) => `${fmtPct(d.participacion_pct)}`,
+            dx: 6,
+            textAnchor: "start",
+            fill: "#1c2126",
+            fontSize: 11,
+          }),
+          Plot.ruleX([0]),
+        ],
+      });
+      box.append(plot);
+
+      const k = resumen.kpis;
+      const alqOp = resumen.operaciones.find((o: any) => o.clave === "alquiler");
+      const antOp = resumen.operaciones.find((o: any) => o.clave === "anticretico");
+      const ratioAlq = alqOp ? Math.round(k.hogares_alquiler / Math.max(alqOp.avisos, 1)) : 0;
+      const ratioAnt = antOp ? Math.round(k.hogares_anticretico / Math.max(antOp.avisos, 1)) : 0;
+      document.getElementById("balance-callout")!.textContent =
+        `Brecha de digitalización: en el Censo 2024 existen ${fmtInt(k.hogares_alquiler)} hogares en alquiler (${fmtInt(ratioAlq)} por aviso) y ${fmtInt(k.hogares_anticretico)} en anticrético (${fmtInt(ratioAnt)} por aviso).`;
+    }
+
+    function renderFxMini() {
+      const box = document.getElementById("fx-mini-chart")!;
+      box.replaceChildren();
+      const series = demanda.tipo_cambio.serie_mensual.map((d: any) => ({
+        ...d,
+        dt: new Date(`${d.periodo}-01T00:00:00Z`),
+      }));
+      const plot = Plot.plot({
+        width: 540,
+        height: 245,
+        marginLeft: 44,
+        marginRight: 18,
+        style: { background: "transparent", fontSize: "12px" },
+        x: { label: null },
+        y: { label: "Bs / USD", domain: [6, 15], grid: true },
+        marks: [
+          Plot.ruleY([6.96], { stroke: "#848c94", strokeDasharray: "4,3" }),
+          Plot.lineY(series.filter((d: any) => d.mercado_p2p), {
+            x: "dt",
+            y: "mercado_p2p",
+            stroke: "#b84a39",
+            strokeWidth: 2,
+          }),
+          Plot.lineY(series.filter((d: any) => d.referencial_bcb), {
+            x: "dt",
+            y: "referencial_bcb",
+            stroke: "#c27d2c",
+            strokeWidth: 1.8,
+          }),
+          Plot.lineY(series.filter((d: any) => d.oficial_compra), {
+            x: "dt",
+            y: "oficial_compra",
+            stroke: "#1d4e6e",
+            strokeWidth: 2,
+          }),
+        ],
+      });
+      box.append(plot);
+    }
+
+    function renderPortales() {
+      const tbody = document.getElementById("portales-tbody")!;
+      tbody.replaceChildren();
+      const maxAvisos = Math.max(...resumen.portales.map((p: any) => p.avisos), 1);
+      for (const p of resumen.portales) {
+        const tr = document.createElement("tr");
+        setCell(tr, p.nombre, { header: true });
+        tr.append(createBarCell(p.avisos, maxAvisos, fmtInt(p.avisos), "Avisos"));
+        setCell(tr, p.venta_m2_usd ? `$${fmtInt(p.venta_m2_usd)}` : "—", {
+          num: true,
+          value: p.venta_m2_usd ?? "",
+          label: "USD/m²",
+        });
+        setCell(tr, fmtPct(p.dolarizacion_pct), {
+          num: true,
+          value: p.dolarizacion_pct,
+          label: "USD %",
+        });
+        setCell(tr, fmtPct(p.rotacion_pct), {
+          num: true,
+          value: p.rotacion_pct,
+          label: "Rotación",
+        });
+        tbody.append(tr);
+      }
+      initSortableTable(
+        document.getElementById("portales-table"),
+        document.getElementById("portales-status")
+      );
+    }
+
+    document.querySelectorAll<HTMLButtonElement>("[data-fx]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        fxMode = btn.dataset.fx === "fijo" ? "fijo" : "mercado";
+        document.querySelectorAll("[data-fx]").forEach((b) =>
+          b.setAttribute("aria-pressed", String(b === btn))
+        );
+        updateKpis();
+        updateMap();
+      });
+    });
+
+    document.querySelectorAll<HTMLButtonElement>("[data-map-metric]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        mapMetric = (btn.dataset.mapMetric || "avisos") as any;
+        document.querySelectorAll("[data-map-metric]").forEach((b) =>
+          b.setAttribute("aria-pressed", String(b === btn))
+        );
+        updateMap();
+      });
+    });
+
+    updateKpis();
+    updateMap();
+    renderOpsChart();
+    renderFxMini();
+    renderPortales();
+  }
+
+  init();
+</script>

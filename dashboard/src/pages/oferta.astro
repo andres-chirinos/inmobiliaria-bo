@@ -1,0 +1,447 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+<BaseLayout
+  title="Oferta"
+  eyebrow="Precios, tipologías y actores registrados"
+  subtitle="Explora la composición del inventario activo por departamento, operación, superficie, zona y sociedades vigentes."
+  active="oferta"
+>
+  <div class="control-bar">
+    <div class="control-group">
+      <label class="control-label" for="filtro-depto">Departamento</label>
+      <select id="filtro-depto" class="control-select">
+        <option value="Todos">Todos</option>
+      </select>
+    </div>
+    <div class="control-group">
+      <label class="control-label" for="filtro-op">Operación</label>
+      <select id="filtro-op" class="control-select">
+        <option value="Todas">Todas</option>
+        <option value="Venta">Venta</option>
+        <option value="Alquiler">Alquiler</option>
+        <option value="Anticrético">Anticrético</option>
+      </select>
+    </div>
+    <div class="control-group">
+      <span class="control-label">Valuación</span>
+      <div class="tab-strip" role="group" aria-label="Modo de valuación">
+        <button type="button" class="tab-btn" data-fx="mercado" aria-pressed="true">Mercado</button>
+        <button type="button" class="tab-btn" data-fx="fijo" aria-pressed="false">Fijo</button>
+      </div>
+    </div>
+  </div>
+
+  <section class="kpi-strip" aria-label="Resumen de oferta filtrada">
+    <div class="kpi-cell">
+      <p class="kpi-label">Avisos filtrados</p>
+      <p class="kpi-value" id="of-kpi-n">—</p>
+      <p class="kpi-note" id="of-kpi-n-note">Total del segmento</p>
+    </div>
+    <div class="kpi-cell">
+      <p class="kpi-label">Precio mediano</p>
+      <p class="kpi-value" id="of-kpi-med">—</p>
+      <p class="kpi-note">Valor ponderado del segmento</p>
+    </div>
+    <div class="kpi-cell">
+      <p class="kpi-label">Mediana por m²</p>
+      <p class="kpi-value" id="of-kpi-m2">—</p>
+      <p class="kpi-note" id="of-kpi-m2-note">Referencia USD/m²</p>
+    </div>
+    <div class="kpi-cell">
+      <p class="kpi-label">Superficie mediana</p>
+      <p class="kpi-value" id="of-kpi-area">—</p>
+      <p class="kpi-note">Metros cuadrados construidos o de lote</p>
+    </div>
+  </section>
+
+  <div class="grid-12">
+    <article class="card col-6">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Tipologías</h2>
+          <p class="card-desc">Cantidad de avisos por tipo de inmueble según los filtros activos.</p>
+        </div>
+      </div>
+      <div class="chart-box" id="tipologias-chart"></div>
+    </article>
+
+    <article class="card col-6">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Superficies</h2>
+          <p class="card-desc">Relación entre superficie (m²) y precio publicado (USD) en una muestra estratificada.</p>
+        </div>
+      </div>
+      <div class="chart-box" id="scatter-chart"></div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-swatch" style="background:#1d4e6e;"></span>Departamento</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#c27d2c;"></span>Casa</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#b84a39;"></span>Terreno</span>
+      </div>
+    </article>
+  </div>
+
+  <div class="grid-12" id="zonas">
+    <article class="card col-12">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Zonas</h2>
+          <p class="card-desc">Las 40 zonas urbanas con mayor concentración de avisos y sus precios medianos de referencia.</p>
+        </div>
+      </div>
+      <div class="sr-only" role="status" id="zonas-status"></div>
+      <div tabindex="0" role="region" aria-labelledby="zonas-caption" class="table-wrapper">
+        <table id="zonas-table" class="editorial-table table-stack">
+          <caption id="zonas-caption">Zonas urbanas con mayor volumen de publicación</caption>
+          <thead>
+            <tr>
+              <th scope="col" data-type="text"><button type="button" commandfor="zonas-table" command="--sort" aria-description="Ordenable">Zona <span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="zonas-table" command="--sort" aria-description="Ordenable">Departamento <span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" aria-sort="descending"><button type="button" commandfor="zonas-table" command="--sort" aria-description="Ordenable">Avisos <span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number"><button type="button" commandfor="zonas-table" command="--sort" aria-description="Ordenable">Venta <span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number"><button type="button" commandfor="zonas-table" command="--sort" aria-description="Ordenable">Alquiler <span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number"><button type="button" commandfor="zonas-table" command="--sort" aria-description="Ordenable">Anticrético <span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number"><button type="button" commandfor="zonas-table" command="--sort" aria-description="Ordenable">Mediana venta <span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number"><button type="button" commandfor="zonas-table" command="--sort" aria-description="Ordenable">USD/m² <span class="sort-icon" aria-hidden="true"></span></button></th>
+            </tr>
+          </thead>
+          <tbody id="zonas-tbody"></tbody>
+        </table>
+      </div>
+    </article>
+  </div>
+
+  <div class="grid-12" id="registro">
+    <article class="card col-12">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Registro</h2>
+          <p class="card-desc">Sociedades jurídicas vigentes en el padrón oficial inmobiliario y agentes vinculados (sin números de documento personal).</p>
+        </div>
+        <div class="control-group">
+          <label class="control-label" for="filtro-registro">Buscar</label>
+          <input id="filtro-registro" class="control-input" type="search" placeholder="Nombre o NIT..." />
+        </div>
+      </div>
+      <div class="sr-only" role="status" id="registro-status"></div>
+      <div tabindex="0" role="region" aria-labelledby="registro-caption" class="table-wrapper">
+        <table id="registro-table" class="editorial-table table-stack">
+          <caption id="registro-caption">Empresas jurídicas vigentes con registro inmobiliario oficial</caption>
+          <thead>
+            <tr>
+              <th scope="col" data-type="text"><button type="button" commandfor="registro-table" command="--sort" aria-description="Ordenable">Razón social <span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="registro-table" command="--sort" aria-description="Ordenable">NIT <span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="registro-table" command="--sort" aria-description="Ordenable">Estado <span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="registro-table" command="--sort" aria-description="Ordenable">Vigencia <span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" aria-sort="descending"><button type="button" commandfor="registro-table" command="--sort" aria-description="Ordenable">Agentes <span class="sort-icon" aria-hidden="true"></span></button></th>
+            </tr>
+          </thead>
+          <tbody id="registro-tbody"></tbody>
+        </table>
+      </div>
+    </article>
+  </div>
+
+  <dialog id="company-dialog" class="editorial-dialog" closedby="any" aria-labelledby="company-dialog-title">
+    <div class="dialog-head">
+      <h2 id="company-dialog-title" class="card-title">Detalle</h2>
+      <button type="button" class="dialog-close" id="close-company-dialog">Cerrar</button>
+    </div>
+    <div class="dialog-body" id="company-dialog-body"></div>
+  </dialog>
+</BaseLayout>
+
+<script>
+  import * as Plot from "@observablehq/plot";
+  import {
+    fmtInt,
+    fmtUsd,
+    normText,
+    bindDialogLightDismiss,
+    initSortableTable,
+    setCell,
+    createBarCell,
+  } from "../lib/ui.js";
+
+  const base = document.body.dataset.base || "/";
+  let fxMode: "mercado" | "fijo" = "mercado";
+
+  function weightedMedianApprox(rows: any[], field: string) {
+    const valid = rows
+      .filter((r) => r[field] !== null && r[field] !== undefined && r.avisos > 0)
+      .sort((a, b) => a[field] - b[field]);
+    const total = valid.reduce((s, r) => s + r.avisos, 0);
+    if (!total) return null;
+    let acc = 0;
+    for (const r of valid) {
+      acc += r.avisos;
+      if (acc >= total / 2) return r[field];
+    }
+    return valid[valid.length - 1]?.[field] ?? null;
+  }
+
+  async function init() {
+    const data = await fetch(`${base}data/oferta.json`).then((r) => r.json());
+    const deptoSel = document.getElementById("filtro-depto") as HTMLSelectElement;
+    const opSel = document.getElementById("filtro-op") as HTMLSelectElement;
+    const regInput = document.getElementById("filtro-registro") as HTMLInputElement;
+    const dialog = document.getElementById("company-dialog") as HTMLDialogElement;
+    const dialogBody = document.getElementById("company-dialog-body")!;
+    bindDialogLightDismiss(dialog);
+    document.getElementById("close-company-dialog")?.addEventListener("click", () => dialog.close());
+
+    const deptos = [...new Set(data.facetas.map((f: any) => f.departamento))].sort() as string[];
+    for (const d of deptos) {
+      const opt = document.createElement("option");
+      opt.value = d;
+      opt.textContent = d;
+      deptoSel.append(opt);
+    }
+
+    function openCompany(emp: any) {
+      dialogBody.replaceChildren();
+      const title = document.createElement("p");
+      title.style.margin = "0 0 12px";
+      title.style.fontWeight = "600";
+      title.style.fontSize = "1.05rem";
+      title.textContent = emp.razon_social;
+
+      const dl = document.createElement("dl");
+      dl.className = "detail-dl";
+      for (const [k, v] of [
+        ["NIT", emp.nit],
+        ["Estado", emp.estado],
+        ["Vigente hasta", emp.vigencia || "—"],
+        ["Agentes vinculados", fmtInt(emp.agentes_count)],
+      ]) {
+        const div = document.createElement("div");
+        const dt = document.createElement("dt");
+        dt.textContent = k;
+        const dd = document.createElement("dd");
+        dd.textContent = v;
+        div.append(dt, dd);
+        dl.append(div);
+      }
+      dialogBody.append(title, dl);
+
+      const h3 = document.createElement("h3");
+      h3.className = "card-subtitle-sm";
+      h3.textContent = "Equipo";
+      dialogBody.append(h3);
+
+      if (!emp.agentes || emp.agentes.length === 0) {
+        const p = document.createElement("p");
+        p.className = "card-desc";
+        p.textContent = "Sin agentes vinculados actualmente.";
+        dialogBody.append(p);
+      } else {
+        const ul = document.createElement("ul");
+        ul.className = "agent-list";
+        for (const ag of emp.agentes) {
+          const li = document.createElement("li");
+          const name = document.createElement("span");
+          name.textContent = ag.nombre;
+          const date = document.createElement("span");
+          date.className = "card-desc";
+          date.textContent = ag.desde ? `Desde ${ag.desde}` : "—";
+          li.append(name, date);
+          ul.append(li);
+        }
+        dialogBody.append(ul);
+      }
+      dialog.showModal();
+    }
+
+    function renderChartsAndKpis() {
+      const dep = deptoSel.value;
+      const op = opSel.value;
+      const filtered = data.facetas.filter(
+        (f: any) =>
+          (dep === "Todos" || f.departamento === dep) &&
+          (op === "Todas" || f.operacion === op)
+      );
+      const total = filtered.reduce((s: number, f: any) => s + f.avisos, 0);
+      const medField = fxMode === "mercado" ? "mediana_mercado" : "mediana_fijo";
+      const m2Field = fxMode === "mercado" ? "m2_mercado" : "m2_fijo";
+
+      document.getElementById("of-kpi-n")!.textContent = fmtInt(total);
+      document.getElementById("of-kpi-n-note")!.textContent = `${dep} · ${op}`;
+      document.getElementById("of-kpi-med")!.textContent = fmtUsd(weightedMedianApprox(filtered, medField));
+      document.getElementById("of-kpi-m2")!.textContent = fmtUsd(weightedMedianApprox(filtered, m2Field));
+      document.getElementById("of-kpi-m2-note")!.textContent =
+        fxMode === "mercado" ? "Tipo de cambio de mercado" : "Paridad fija histórica 6,96";
+      const medArea = weightedMedianApprox(filtered, "superficie_mediana");
+      document.getElementById("of-kpi-area")!.textContent = medArea ? `${fmtInt(medArea)} m²` : "—";
+
+      // Tipologías bar chart
+      const byType = new Map<string, number>();
+      for (const f of filtered) {
+        byType.set(f.tipologia, (byType.get(f.tipologia) || 0) + f.avisos);
+      }
+      const typeRows = [...byType.entries()]
+        .map(([tipologia, avisos]) => ({ tipologia, avisos }))
+        .sort((a, b) => b.avisos - a.avisos)
+        .slice(0, 10);
+
+      const tBox = document.getElementById("tipologias-chart")!;
+      tBox.replaceChildren();
+      if (typeRows.length) {
+        tBox.append(
+          Plot.plot({
+            width: 520,
+            height: 290,
+            marginLeft: 112,
+            marginRight: 48,
+            style: { background: "transparent", fontSize: "12px" },
+            x: { label: "Avisos", grid: true, tickFormat: (d: number) => fmtInt(d) },
+            y: { label: null, domain: typeRows.map((r) => r.tipologia) },
+            marks: [
+              Plot.barX(typeRows, { x: "avisos", y: "tipologia", fill: "#1d4e6e", rx: 2 }),
+              Plot.text(typeRows, {
+                x: "avisos",
+                y: "tipologia",
+                text: (d: any) => fmtInt(d.avisos),
+                dx: 5,
+                textAnchor: "start",
+                fontSize: 11,
+                fill: "#1c2126",
+              }),
+              Plot.ruleX([0]),
+            ],
+          })
+        );
+      }
+
+      // Scatter chart
+      const targetOp = op === "Todas" ? "Venta" : op;
+      const pts = data.dispersion.filter(
+        (p: any) =>
+          p.operacion === targetOp &&
+          (dep === "Todos" || p.departamento === dep)
+      );
+      const sBox = document.getElementById("scatter-chart")!;
+      sBox.replaceChildren();
+      if (pts.length) {
+        sBox.append(
+          Plot.plot({
+            width: 520,
+            height: 290,
+            marginLeft: 62,
+            marginRight: 16,
+            style: { background: "transparent", fontSize: "12px" },
+            x: { label: "Superficie (m²)", grid: true },
+            y: {
+              label: `Precio ${targetOp} (USD)`,
+              grid: true,
+              tickFormat: (d: number) => (d >= 1000 ? `$${Math.round(d / 1000)}k` : `$${d}`),
+            },
+            color: {
+              domain: ["Departamento", "Casa", "Terreno"],
+              range: ["#1d4e6e", "#c27d2c", "#b84a39"],
+            },
+            marks: [
+              Plot.dot(pts, {
+                x: "area",
+                y: "precio_usd",
+                fill: "tipologia",
+                fillOpacity: 0.65,
+                r: 3.4,
+                tip: true,
+                title: (d: any) =>
+                  `${d.tipologia} · ${d.departamento}\n${fmtInt(d.area)} m² · ${fmtUsd(d.precio_usd)}`,
+              }),
+            ],
+          })
+        );
+      } else {
+        const msg = document.createElement("p");
+        msg.className = "card-desc";
+        msg.textContent = "Sin muestra suficiente para la combinación seleccionada.";
+        sBox.append(msg);
+      }
+
+      // Zonas table
+      const zBody = document.getElementById("zonas-tbody")!;
+      zBody.replaceChildren();
+      const zonas = data.zonas.filter((z: any) => dep === "Todos" || z.departamento === dep);
+      const maxZ = Math.max(...zonas.map((z: any) => z.avisos), 1);
+      for (const z of zonas) {
+        const tr = document.createElement("tr");
+        setCell(tr, z.zona, { header: true });
+        setCell(tr, z.departamento, { label: "Departamento" });
+        tr.append(createBarCell(z.avisos, maxZ, fmtInt(z.avisos), "Avisos"));
+        setCell(tr, fmtInt(z.venta), { num: true, value: z.venta, label: "Venta" });
+        setCell(tr, fmtInt(z.alquiler), { num: true, value: z.alquiler, label: "Alquiler" });
+        setCell(tr, fmtInt(z.anticretico), { num: true, value: z.anticretico, label: "Anticrético" });
+        setCell(tr, fmtUsd(z.venta_mediana_usd), {
+          num: true,
+          value: z.venta_mediana_usd ?? "",
+          label: "Mediana venta",
+        });
+        setCell(tr, z.m2_usd ? `$${fmtInt(z.m2_usd)}` : "—", {
+          num: true,
+          value: z.m2_usd ?? "",
+          label: "USD/m²",
+        });
+        zBody.append(tr);
+      }
+      initSortableTable(document.getElementById("zonas-table"), document.getElementById("zonas-status"));
+    }
+
+    function renderRegistro() {
+      const q = normText(regInput.value);
+      const rBody = document.getElementById("registro-tbody")!;
+      rBody.replaceChildren();
+      const list = q
+        ? data.empresas.filter((e: any) => normText(`${e.razon_social} ${e.nit}`).includes(q))
+        : data.empresas;
+      for (const e of list) {
+        const tr = document.createElement("tr");
+        tr.className = "clickable";
+        tr.addEventListener("click", () => openCompany(e));
+        setCell(tr, e.razon_social, { header: true });
+        setCell(tr, e.nit, { label: "NIT" });
+        const tdSt = document.createElement("td");
+        tdSt.setAttribute("data-label", "Estado");
+        const pill = document.createElement("span");
+        pill.className = e.estado === "Vigente" ? "pill pill-accent" : "pill pill-neutral";
+        pill.textContent = e.estado;
+        tdSt.append(pill);
+        tr.append(tdSt);
+        setCell(tr, e.vigencia || "—", { label: "Vigencia" });
+        setCell(tr, fmtInt(e.agentes_count), { num: true, value: e.agentes_count, label: "Agentes" });
+        rBody.append(tr);
+      }
+      initSortableTable(
+        document.getElementById("registro-table"),
+        document.getElementById("registro-status")
+      );
+    }
+
+    deptoSel.addEventListener("change", renderChartsAndKpis);
+    opSel.addEventListener("change", renderChartsAndKpis);
+    regInput.addEventListener("input", renderRegistro);
+    document.querySelectorAll<HTMLButtonElement>("[data-fx]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        fxMode = btn.dataset.fx === "fijo" ? "fijo" : "mercado";
+        document.querySelectorAll("[data-fx]").forEach((b) =>
+          b.setAttribute("aria-pressed", String(b === btn))
+        );
+        renderChartsAndKpis();
+      });
+    });
+
+    renderChartsAndKpis();
+    renderRegistro();
+
+    const params = new URLSearchParams(window.location.search);
+    const nitParam = params.get("nit");
+    if (nitParam) {
+      const hit = data.empresas.find((e: any) => e.nit === nitParam);
+      if (hit) openCompany(hit);
+    }
+  }
+
+  init();
+</script>

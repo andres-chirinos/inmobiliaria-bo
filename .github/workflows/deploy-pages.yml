@@ -1,0 +1,104 @@
+name: Desplegar Explorador Editorial (GitHub Pages)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "dashboard/**"
+      - "data/**"
+      - "odkn/**"
+      - ".github/workflows/deploy-pages.yml"
+  pull_request:
+    paths:
+      - "dashboard/**"
+      - ".github/workflows/deploy-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Sincronizar, compilar y verificar explorador web
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Configurar GitHub Pages
+        id: pages
+        if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Configurar uv (Python)
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: "dashboard/package-lock.json"
+
+      - name: Sincronizar datos en modo solo lectura (data/ -> dashboard/public/data/)
+        run: uv run --no-project --with pyarrow --with duckdb --with pyyaml python3 dashboard/scripts/sync_data.py
+
+      - name: Instalar dependencias del explorador web
+        working-directory: dashboard
+        run: npm ci
+
+      - name: Compilar sitio estático Astro 5
+        working-directory: dashboard
+        env:
+          ASTRO_TELEMETRY_DISABLED: "1"
+          SITE_URL: ${{ steps.pages.outputs.origin || format('https://{0}.github.io', github.repository_owner) }}
+          BASE_PATH: /${{ github.event.repository.name }}/
+        run: npm run build
+
+      - name: Instalar Chromium de Playwright
+        working-directory: dashboard
+        run: npx playwright install --with-deps chromium
+
+      - name: Verificar rutas, offline-first, accesibilidad y copy editorial
+        working-directory: dashboard
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}/
+        run: npm run verify
+
+      - name: Publicar bundle ODKN junto al explorador (base_uri canónico)
+        run: |
+          cp -r odkn dashboard/dist/odkn
+          touch dashboard/dist/.nojekyll
+
+      - name: Subir artefacto para GitHub Pages
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dashboard/dist
+
+  deploy:
+    name: Desplegar en GitHub Pages
+    if: github.event_name != 'pull_request'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

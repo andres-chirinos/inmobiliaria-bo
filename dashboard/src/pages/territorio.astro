@@ -1,0 +1,333 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+<BaseLayout
+  title="Territorio"
+  eyebrow="Departamentos y municipios de Bolivia"
+  subtitle="Compara la oferta digital publicada con la población, la tenencia de vivienda y el crédito en cada región."
+  active="territorio"
+>
+  <div class="control-bar">
+    <div class="control-group">
+      <label class="control-label" for="ter-depto">Departamento</label>
+      <select id="ter-depto" class="control-select"></select>
+    </div>
+    <div class="control-group">
+      <span class="control-label">Indicador</span>
+      <div class="tab-strip" role="group" aria-label="Indicador geográfico">
+        <button type="button" class="tab-btn" data-ter-metric="avisos" aria-pressed="true">Oferta</button>
+        <button type="button" class="tab-btn" data-ter-metric="m2" aria-pressed="false">Precios</button>
+        <button type="button" class="tab-btn" data-ter-metric="presion" aria-pressed="false">Presión</button>
+        <button type="button" class="tab-btn" data-ter-metric="credito" aria-pressed="false">Crédito</button>
+      </div>
+    </div>
+    <label class="control-group control-label" style="cursor:pointer;">
+      <input type="checkbox" id="toggle-points" checked style="accent-color:var(--accent);" />
+      Densidad
+    </label>
+  </div>
+
+  <div class="grid-12">
+    <article class="card col-6">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Geografía</h2>
+          <p class="card-desc">Mapa coroplético con opción de superponer focos de publicación georreferenciada.</p>
+        </div>
+      </div>
+      <div class="map-wrap" id="ter-map"></div>
+      <div class="map-tooltip" id="ter-map-info">
+        Selecciona cualquier departamento para actualizar su perfil comparado.
+      </div>
+    </article>
+
+    <article class="card col-6">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Perfil</h2>
+          <p class="card-desc" id="perfil-subtitle">Balance entre oferta digital y demanda estructural.</p>
+        </div>
+      </div>
+      <dl class="detail-dl" id="perfil-dl"></dl>
+      <div class="chart-box" id="perfil-chart"></div>
+      <div class="callout" id="perfil-callout"></div>
+    </article>
+  </div>
+
+  <div class="grid-12">
+    <article class="card col-12">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Departamentos</h2>
+          <p class="card-desc">Tabla consolidada de oferta activa, precios medianos, tenencia censal y crédito empresarial.</p>
+        </div>
+      </div>
+      <div class="sr-only" role="status" id="depts-status"></div>
+      <div tabindex="0" role="region" aria-labelledby="depts-caption" class="table-wrapper">
+        <table id="depts-table" class="editorial-table table-stack">
+          <caption id="depts-caption">Indicadores por departamento (Bolivia)</caption>
+          <thead>
+            <tr>
+              <th scope="col" data-type="text"><button type="button" commandfor="depts-table" command="--sort" aria-description="Ordenable">Departamento <span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" aria-sort="descending"><button type="button" commandfor="depts-table" command="--sort" aria-description="Ordenable">Avisos <span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number"><button type="button" commandfor="depts-table" command="--sort" aria-description="Ordenable">Población <span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number"><button type="button" commandfor="depts-table" command="--sort" aria-description="Ordenable">Por 10k hab. <span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number"><button type="button" commandfor="depts-table" command="--sort" aria-description="Ordenable">USD/m² <span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number"><button type="button" commandfor="depts-table" command="--sort" aria-description="Ordenable">Alquiler + Ant. <span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number"><button type="button" commandfor="depts-table" command="--sort" aria-description="Ordenable">Presión <span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number"><button type="button" commandfor="depts-table" command="--sort" aria-description="Ordenable">Crédito M USD <span class="sort-icon" aria-hidden="true"></span></button></th>
+            </tr>
+          </thead>
+          <tbody id="depts-tbody"></tbody>
+        </table>
+      </div>
+    </article>
+  </div>
+
+  <div class="grid-12" id="municipios">
+    <article class="card col-12">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Municipios</h2>
+          <p class="card-desc">Los 35 municipios más poblados según el Censo 2024 cruzados con la oferta digital observada.</p>
+        </div>
+        <div class="control-group">
+          <label class="control-label" for="filtro-mun">Filtrar</label>
+          <input id="filtro-mun" class="control-input" type="search" placeholder="Municipio o departamento..." />
+        </div>
+      </div>
+      <div class="sr-only" role="status" id="muns-status"></div>
+      <div tabindex="0" role="region" aria-labelledby="muns-caption" class="table-wrapper">
+        <table id="muns-table" class="editorial-table table-stack">
+          <caption id="muns-caption">Municipios principales de Bolivia</caption>
+          <thead>
+            <tr>
+              <th scope="col" data-type="text"><button type="button" commandfor="muns-table" command="--sort" aria-description="Ordenable">Municipio <span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="muns-table" command="--sort" aria-description="Ordenable">Departamento <span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" aria-sort="descending"><button type="button" commandfor="muns-table" command="--sort" aria-description="Ordenable">Población <span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number"><button type="button" commandfor="muns-table" command="--sort" aria-description="Ordenable">Avisos <span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number"><button type="button" commandfor="muns-table" command="--sort" aria-description="Ordenable">Alquileres <span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number"><button type="button" commandfor="muns-table" command="--sort" aria-description="Ordenable">Anticréticos <span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number"><button type="button" commandfor="muns-table" command="--sort" aria-description="Ordenable">Mediana venta <span class="sort-icon" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number"><button type="button" commandfor="muns-table" command="--sort" aria-description="Ordenable">USD/m² <span class="sort-icon" aria-hidden="true"></span></button></th>
+            </tr>
+          </thead>
+          <tbody id="muns-tbody"></tbody>
+        </table>
+      </div>
+    </article>
+  </div>
+</BaseLayout>
+
+<script>
+  import * as Plot from "@observablehq/plot";
+  import { renderBoliviaMap } from "../lib/geo.js";
+  import {
+    fmtInt,
+    fmtDec,
+    fmtPct,
+    fmtUsd,
+    normText,
+    initSortableTable,
+    setCell,
+    createBarCell,
+  } from "../lib/ui.js";
+
+  const base = document.body.dataset.base || "/";
+  let metric: "avisos" | "m2" | "presion" | "credito" = "avisos";
+  let selectedSigla = "SC";
+
+  async function init() {
+    const data = await fetch(`${base}data/territorio.json`).then((r) => r.json());
+    const sel = document.getElementById("ter-depto") as HTMLSelectElement;
+    const togglePoints = document.getElementById("toggle-points") as HTMLInputElement;
+    const munInput = document.getElementById("filtro-mun") as HTMLInputElement;
+
+    const params = new URLSearchParams(window.location.search);
+    const paramDepto = params.get("depto")?.toUpperCase();
+    if (paramDepto && data.departamentos.some((d: any) => d.sigla === paramDepto)) {
+      selectedSigla = paramDepto;
+    }
+
+    for (const d of [...data.departamentos].sort((a: any, b: any) => b.avisos - a.avisos)) {
+      const opt = document.createElement("option");
+      opt.value = d.sigla;
+      opt.textContent = d.departamento;
+      sel.append(opt);
+    }
+    sel.value = selectedSigla;
+
+    function updateMap() {
+      const cfg = {
+        avisos: { key: "avisos", palette: "accent", fmt: (v: number) => fmtInt(v) },
+        m2: { key: "m2_mercado", palette: "ochre", fmt: (v: number) => (v ? `$${fmtInt(v)}` : "—") },
+        presion: { key: "presion_alquiler", palette: "danger", fmt: (v: number) => (v ? fmtInt(v) : "—") },
+        credito: { key: "credito_sector_musd", palette: "accent", fmt: (v: number) => (v ? `${fmtDec(v)}M` : "—") },
+      }[metric];
+
+      renderBoliviaMap(document.getElementById("ter-map")!, data.departamentos, {
+        valueKey: cfg.key,
+        palette: cfg.palette,
+        formatVal: cfg.fmt,
+        selectedCode: selectedSigla,
+        cells: togglePoints.checked ? data.celdas : null,
+        onSelect: (d: any) => {
+          selectedSigla = d.sigla;
+          sel.value = d.sigla;
+          updateMap();
+          updatePerfil();
+        },
+        onHover: (d: any) => {
+          document.getElementById("ter-map-info")!.textContent =
+            `${d.departamento}: ${fmtInt(d.avisos)} avisos · ${fmtInt(d.poblacion)} habitantes · ${fmtUsd(d.m2_mercado)}/m²`;
+        },
+      });
+    }
+
+    function updatePerfil() {
+      const d = data.departamentos.find((x: any) => x.sigla === selectedSigla) || data.departamentos[0];
+      document.getElementById("perfil-subtitle")!.textContent =
+        `${d.departamento}: oferta digital, tenencia censal y financiamiento empresarial.`;
+
+      const dl = document.getElementById("perfil-dl")!;
+      dl.replaceChildren();
+      for (const [k, v] of [
+        ["Avisos activos", fmtInt(d.avisos)],
+        ["Población (2024)", fmtInt(d.poblacion)],
+        ["Viviendas (2024)", fmtInt(d.viviendas)],
+        ["Vacantes mercado", fmtInt(d.vacantes_mercado)],
+        ["Mediana venta", fmtUsd(d.venta_mediana_usd)],
+        ["Mediana alquiler", fmtUsd(d.alquiler_mediana_usd)],
+        ["USD/m² (mercado)", fmtUsd(d.m2_mercado)],
+        ["Dolarización", fmtPct(d.dolarizacion_pct)],
+        ["Rotación 10 días", fmtPct(d.rotacion_pct)],
+        ["Crédito sector (2021)", `USD ${fmtDec(d.credito_sector_musd)}M`],
+      ]) {
+        const div = document.createElement("div");
+        const dt = document.createElement("dt");
+        dt.textContent = k;
+        const dd = document.createElement("dd");
+        dd.textContent = v;
+        div.append(dt, dd);
+        dl.append(div);
+      }
+
+      const pBox = document.getElementById("perfil-chart")!;
+      pBox.replaceChildren();
+      const mix = [
+        { tipo: "Venta", avisos: d.venta },
+        { tipo: "Alquiler", avisos: d.alquiler },
+        { tipo: "Anticrético", avisos: d.anticretico },
+      ];
+      pBox.append(
+        Plot.plot({
+          width: 500,
+          height: 145,
+          marginLeft: 86,
+          marginRight: 52,
+          style: { background: "transparent", fontSize: "12px" },
+          x: { label: "Avisos por operación", grid: true, tickFormat: (v: number) => fmtInt(v) },
+          y: { label: null, domain: ["Venta", "Alquiler", "Anticrético"] },
+          marks: [
+            Plot.barX(mix, {
+              x: "avisos",
+              y: "tipo",
+              fill: (r: any) =>
+                r.tipo === "Venta" ? "#1d4e6e" : r.tipo === "Alquiler" ? "#c27d2c" : "#b84a39",
+              rx: 2,
+            }),
+            Plot.text(mix, {
+              x: "avisos",
+              y: "tipo",
+              text: (r: any) => fmtInt(r.avisos),
+              dx: 6,
+              textAnchor: "start",
+              fontSize: 11,
+              fill: "#1c2126",
+            }),
+            Plot.ruleX([0]),
+          ],
+        })
+      );
+
+      document.getElementById("perfil-callout")!.textContent =
+        `Presión relativa: ${d.departamento} registra ${fmtInt(d.hogares_alquiler)} hogares en alquiler y ${fmtInt(d.hogares_anticretico)} en anticrético` +
+        (d.presion_alquiler ? ` (${fmtDec(d.presion_alquiler)} hogares por aviso digital disponible).` : ".");
+    }
+
+    function renderDepts() {
+      const tbody = document.getElementById("depts-tbody")!;
+      tbody.replaceChildren();
+      const sorted = [...data.departamentos].sort((a: any, b: any) => b.avisos - a.avisos);
+      const maxAv = Math.max(...sorted.map((d: any) => d.avisos), 1);
+      for (const d of sorted) {
+        const tr = document.createElement("tr");
+        tr.className = "clickable";
+        tr.addEventListener("click", () => {
+          selectedSigla = d.sigla;
+          sel.value = d.sigla;
+          updateMap();
+          updatePerfil();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+        setCell(tr, d.departamento, { header: true });
+        tr.append(createBarCell(d.avisos, maxAv, fmtInt(d.avisos), "Avisos"));
+        setCell(tr, fmtInt(d.poblacion), { num: true, value: d.poblacion, label: "Población" });
+        setCell(tr, fmtDec(d.avisos_por_10k_hab), { num: true, value: d.avisos_por_10k_hab, label: "Por 10k hab." });
+        setCell(tr, d.m2_mercado ? `$${fmtInt(d.m2_mercado)}` : "—", { num: true, value: d.m2_mercado ?? "", label: "USD/m²" });
+        const demAA = d.hogares_alquiler + d.hogares_anticretico;
+        setCell(tr, fmtInt(demAA), { num: true, value: demAA, label: "Alquiler + Ant." });
+        setCell(tr, d.presion_alquiler ? fmtDec(d.presion_alquiler) : "—", { num: true, value: d.presion_alquiler ?? "", label: "Presión" });
+        setCell(tr, fmtDec(d.credito_sector_musd), { num: true, value: d.credito_sector_musd, label: "Crédito M USD" });
+        tbody.append(tr);
+      }
+      initSortableTable(document.getElementById("depts-table"), document.getElementById("depts-status"));
+    }
+
+    function renderMuns() {
+      const q = normText(munInput.value);
+      const tbody = document.getElementById("muns-tbody")!;
+      tbody.replaceChildren();
+      const list = q
+        ? data.municipios.filter((m: any) => normText(`${m.municipio} ${m.departamento}`).includes(q))
+        : data.municipios;
+      for (const m of list) {
+        const tr = document.createElement("tr");
+        setCell(tr, m.municipio, { header: true });
+        setCell(tr, m.departamento, { label: "Departamento" });
+        setCell(tr, fmtInt(m.poblacion), { num: true, value: m.poblacion, label: "Población" });
+        setCell(tr, fmtInt(m.avisos), { num: true, value: m.avisos, label: "Avisos" });
+        setCell(tr, fmtInt(m.hogares_alquiler), { num: true, value: m.hogares_alquiler, label: "Alquileres" });
+        setCell(tr, fmtInt(m.hogares_anticretico), { num: true, value: m.hogares_anticretico, label: "Anticréticos" });
+        setCell(tr, fmtUsd(m.venta_mediana_usd), { num: true, value: m.venta_mediana_usd ?? "", label: "Mediana venta" });
+        setCell(tr, m.m2_usd ? `$${fmtInt(m.m2_usd)}` : "—", { num: true, value: m.m2_usd ?? "", label: "USD/m²" });
+        tbody.append(tr);
+      }
+      initSortableTable(document.getElementById("muns-table"), document.getElementById("muns-status"));
+    }
+
+    sel.addEventListener("change", () => {
+      selectedSigla = sel.value;
+      updateMap();
+      updatePerfil();
+    });
+    togglePoints.addEventListener("change", updateMap);
+    munInput.addEventListener("input", renderMuns);
+    document.querySelectorAll<HTMLButtonElement>("[data-ter-metric]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        metric = (btn.dataset.terMetric || "avisos") as any;
+        document.querySelectorAll("[data-ter-metric]").forEach((b) =>
+          b.setAttribute("aria-pressed", String(b === btn))
+        );
+        updateMap();
+      });
+    });
+
+    updateMap();
+    updatePerfil();
+    renderDepts();
+    renderMuns();
+  }
+
+  init();
+</script>

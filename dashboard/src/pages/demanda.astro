@@ -1,0 +1,361 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+<BaseLayout
+  title="Demanda"
+  eyebrow="Absorción, tenencia y financiamiento"
+  subtitle="Cruza las señales diarias de salida y ajuste de precios con tenencia censal, brecha cambiaria y crédito al sector."
+  active="demanda"
+>
+  <section class="kpi-strip" aria-label="Indicadores de demanda y absorción">
+    <div class="kpi-cell">
+      <p class="kpi-label">Rotación 10 días</p>
+      <p class="kpi-value" id="dm-kpi-rot">—</p>
+      <p class="kpi-note" id="dm-kpi-rot-note">Salidas de inventario</p>
+    </div>
+    <div class="kpi-cell">
+      <p class="kpi-label">Rebajas de precio</p>
+      <p class="kpi-value" id="dm-kpi-cut">—</p>
+      <p class="kpi-note" id="dm-kpi-cut-note">Frente a subidas observadas</p>
+    </div>
+    <div class="kpi-cell">
+      <p class="kpi-label">Hogares en alquiler</p>
+      <p class="kpi-value" id="dm-kpi-alq">—</p>
+      <p class="kpi-note">Censo de Población y Vivienda 2024</p>
+    </div>
+    <div class="kpi-cell">
+      <p class="kpi-label">En anticrético</p>
+      <p class="kpi-value" id="dm-kpi-ant">—</p>
+      <p class="kpi-note">Incluye contrato mixto (2024)</p>
+    </div>
+    <div class="kpi-cell">
+      <p class="kpi-label">Crédito sectorial</p>
+      <p class="kpi-value" id="dm-kpi-cred">—</p>
+      <p class="kpi-note">Construcción e inmobiliario (2021)</p>
+    </div>
+  </section>
+
+  <div class="grid-12">
+    <article class="card col-7">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Absorción</h2>
+          <p class="card-desc" id="abs-desc">Evolución diaria del inventario activo publicado en los 6 portales.</p>
+        </div>
+        <div class="tab-strip" role="group" aria-label="Vista de absorción">
+          <button type="button" class="tab-btn" data-abs="inventario" aria-pressed="true">Inventario</button>
+          <button type="button" class="tab-btn" data-abs="tramos" aria-pressed="false">Tramos</button>
+          <button type="button" class="tab-btn" data-abs="antiguedad" aria-pressed="false">Antigüedad</button>
+        </div>
+      </div>
+      <div class="chart-box" id="abs-chart"></div>
+      <div class="callout" id="abs-note"></div>
+    </article>
+
+    <article class="card col-5">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Tenencia</h2>
+          <p class="card-desc">Distribución porcentual de la demanda habitacional censal frente a la oferta en portales.</p>
+        </div>
+      </div>
+      <div class="chart-box" id="tenencia-chart"></div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-swatch" style="background:#1d4e6e;"></span>Censo 2024 (hogares)</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#b84a39;"></span>Portales (avisos)</span>
+      </div>
+      <p class="card-desc" style="margin-top:10px;">
+        El anticrético y el alquiler tienen una presencia relativa mucho menor en portales digitales que en el uso real de los hogares bolivianos.
+      </p>
+    </article>
+  </div>
+
+  <div class="grid-12">
+    <article class="card col-6">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Cambiario</h2>
+          <p class="card-desc">Serie mensual de tipo de cambio (2024–2026) que separa los precios en dólares y bolivianos.</p>
+        </div>
+      </div>
+      <div class="chart-box" id="fx-full-chart"></div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-swatch" style="background:#b84a39;"></span>Mercado P2P</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#1d4e6e;"></span>Oficial compra</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#c27d2c;"></span>Referencial BCB</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#848c94;"></span>Fijo 6,96</span>
+      </div>
+      <div class="callout callout-warn" id="fx-callout"></div>
+    </article>
+
+    <article class="card col-6">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Crédito</h2>
+          <p class="card-desc">Cartera formal a empresas de construcción y servicios inmobiliarios (millones de USD, 2012–2021).</p>
+        </div>
+      </div>
+      <div class="chart-box" id="credito-chart"></div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-swatch" style="background:#1d4e6e;"></span>Construcción</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#c27d2c;"></span>Servicios inmobiliarios</span>
+      </div>
+      <p class="card-desc" id="credito-nota" style="margin-top:10px;"></p>
+    </article>
+  </div>
+</BaseLayout>
+
+<script>
+  import * as Plot from "@observablehq/plot";
+  import { fmtInt, fmtDec, fmtPct, fmtFx } from "../lib/ui.js";
+
+  const base = document.body.dataset.base || "/";
+  let absTab: "inventario" | "tramos" | "antiguedad" = "inventario";
+
+  async function init() {
+    const [resumen, demanda] = await Promise.all([
+      fetch(`${base}data/resumen.json`).then((r) => r.json()),
+      fetch(`${base}data/demanda.json`).then((r) => r.json()),
+    ]);
+
+    const k = resumen.kpis;
+    const c = demanda.censo_resumen;
+    const credLast = demanda.credito_asfi.serie_anual[demanda.credito_asfi.serie_anual.length - 1];
+
+    document.getElementById("dm-kpi-rot")!.textContent = fmtPct(k.rotacion_pct);
+    document.getElementById("dm-kpi-rot-note")!.textContent = `${fmtInt(k.salidas_periodo)} salidas / ${fmtInt(k.rastreados_periodo)} rastreados`;
+    document.getElementById("dm-kpi-cut")!.textContent = fmtInt(k.rebajas_periodo);
+    document.getElementById("dm-kpi-cut-note")!.textContent = `Frente a ${fmtInt(k.subidas_periodo)} subidas`;
+    document.getElementById("dm-kpi-alq")!.textContent = fmtInt(c.alquilada);
+    document.getElementById("dm-kpi-ant")!.textContent = fmtInt(c.anticretico);
+    document.getElementById("dm-kpi-cred")!.textContent = `USD ${fmtInt(credLast.sector_musd)}M`;
+
+    function renderAbsorcion() {
+      const box = document.getElementById("abs-chart")!;
+      const desc = document.getElementById("abs-desc")!;
+      const note = document.getElementById("abs-note")!;
+      box.replaceChildren();
+
+      if (absTab === "inventario") {
+        desc.textContent = "Evolución diaria de avisos registrados entre los primeros y últimos cortes de monitoreo.";
+        const rows = demanda.serie_diaria.map((d: any) => ({
+          ...d,
+          dt: new Date(`${d.fecha}T00:00:00Z`),
+        }));
+        box.append(
+          Plot.plot({
+            width: 610,
+            height: 270,
+            marginLeft: 56,
+            marginRight: 20,
+            style: { background: "transparent", fontSize: "12px" },
+            x: { label: null },
+            y: { label: "Avisos por corte", grid: true, tickFormat: (d: number) => fmtInt(d) },
+            marks: [
+              Plot.areaY(rows, { x: "dt", y: "activos", fill: "#ebf2f6" }),
+              Plot.lineY(rows, { x: "dt", y: "activos", stroke: "#1d4e6e", strokeWidth: 2 }),
+              Plot.dot(rows, {
+                x: "dt",
+                y: "activos",
+                fill: "#1d4e6e",
+                r: 3.5,
+                tip: true,
+                title: (d: any) => `${d.fecha}\n${fmtInt(d.activos)} avisos (${fmtInt(d.venta)} venta, ${fmtInt(d.alquiler)} alquiler)`,
+              }),
+              Plot.ruleY([0]),
+            ],
+          })
+        );
+        note.textContent =
+          `Entre ${demanda.ventana.inicio} y ${demanda.ventana.fin} se rastrearon ${fmtInt(k.rastreados_periodo)} avisos únicos: ${fmtInt(k.salidas_periodo)} salieron del mercado o del portal (${fmtPct(k.rotacion_pct)}) y ${fmtInt(k.ingresos_periodo)} fueron ingresos nuevos.`;
+      } else if (absTab === "tramos") {
+        desc.textContent = "Tasa de salida (rotación) por tramo de precio en venta durante la ventana de monitoreo.";
+        const ventaRows = demanda.tramos.filter((t: any) => t.operacion === "Venta");
+        box.append(
+          Plot.plot({
+            width: 610,
+            height: 270,
+            marginLeft: 132,
+            marginRight: 58,
+            style: { background: "transparent", fontSize: "12px" },
+            x: { label: "Rotación (%)", grid: true },
+            y: { label: null, domain: ventaRows.map((r: any) => r.rango) },
+            marks: [
+              Plot.barX(ventaRows, { x: "rotacion_pct", y: "rango", fill: "#1d4e6e", rx: 2 }),
+              Plot.text(ventaRows, {
+                x: "rotacion_pct",
+                y: "rango",
+                text: (d: any) => `${fmtPct(d.rotacion_pct)} · ${fmtInt(d.rebajas)} reb.`,
+                dx: 6,
+                textAnchor: "start",
+                fontSize: 11,
+                fill: "#1c2126",
+              }),
+              Plot.ruleX([0]),
+            ],
+          })
+        );
+        note.textContent =
+          "Una mayor tasa de salida en tramos bajos suele reflejar mayor liquidez de la demanda; las rebajas indican dónde el vendedor ajusta expectativas.";
+      } else {
+        desc.textContent = "Antigüedad declarada de los avisos activos según su fecha de publicación original.";
+        box.append(
+          Plot.plot({
+            width: 610,
+            height: 270,
+            marginLeft: 108,
+            marginRight: 54,
+            style: { background: "transparent", fontSize: "12px" },
+            x: { label: "Avisos activos", grid: true, tickFormat: (d: number) => fmtInt(d) },
+            y: { label: null, domain: demanda.antiguedad.map((a: any) => a.tramo) },
+            marks: [
+              Plot.barX(demanda.antiguedad, { x: "avisos", y: "tramo", fill: "#c27d2c", rx: 2 }),
+              Plot.text(demanda.antiguedad, {
+                x: "avisos",
+                y: "tramo",
+                text: (d: any) => fmtPct(d.pct),
+                dx: 6,
+                textAnchor: "start",
+                fontSize: 11,
+                fill: "#1c2126",
+              }),
+              Plot.ruleX([0]),
+            ],
+          })
+        );
+        note.textContent =
+          "Una fracción importante del stock lleva meses publicada sin venderse, señal típica de fricción entre precios solicitados y capacidad de pago.";
+      }
+    }
+
+    function renderTenencia() {
+      const box = document.getElementById("tenencia-chart")!;
+      box.replaceChildren();
+      const longData = demanda.brecha_tenencia.flatMap((r: any) => [
+        { modalidad: r.modalidad, serie: "Censo", pct: r.censo_pct },
+        { modalidad: r.modalidad, serie: "Portales", pct: r.oferta_pct },
+      ]);
+      box.append(
+        Plot.plot({
+          width: 450,
+          height: 255,
+          marginTop: 44,
+          marginLeft: 44,
+          marginRight: 16,
+          style: { background: "transparent", fontSize: "12px" },
+          x: { type: "band", label: null, padding: 0.25 },
+          y: { label: "Participación (%)", labelOffset: 42, grid: true, domain: [0, 90] },
+          fx: { label: null },
+          color: { domain: ["Censo", "Portales"], range: ["#1d4e6e", "#b84a39"] },
+          marks: [
+            Plot.barY(longData, {
+              fx: "modalidad",
+              x: "serie",
+              y: "pct",
+              fill: "serie",
+              rx: 2,
+              tip: true,
+            }),
+            Plot.ruleY([0]),
+          ],
+        })
+      );
+    }
+
+    function renderFxFull() {
+      const box = document.getElementById("fx-full-chart")!;
+      box.replaceChildren();
+      const series = demanda.tipo_cambio.serie_mensual.map((d: any) => ({
+        ...d,
+        dt: new Date(`${d.periodo}-01T00:00:00Z`),
+      }));
+      box.append(
+        Plot.plot({
+          width: 540,
+          height: 260,
+          marginLeft: 44,
+          marginRight: 18,
+          style: { background: "transparent", fontSize: "12px" },
+          x: { label: null },
+          y: { label: "Bs / USD", domain: [6, 16], grid: true },
+          marks: [
+            Plot.ruleY([6.96], { stroke: "#848c94", strokeDasharray: "4,3" }),
+            Plot.lineY(series.filter((d: any) => d.mercado_p2p), {
+              x: "dt",
+              y: "mercado_p2p",
+              stroke: "#b84a39",
+              strokeWidth: 2,
+            }),
+            Plot.lineY(series.filter((d: any) => d.referencial_bcb), {
+              x: "dt",
+              y: "referencial_bcb",
+              stroke: "#c27d2c",
+              strokeWidth: 1.8,
+            }),
+            Plot.lineY(series.filter((d: any) => d.oficial_compra), {
+              x: "dt",
+              y: "oficial_compra",
+              stroke: "#1d4e6e",
+              strokeWidth: 2,
+            }),
+          ],
+        })
+      );
+      const r = demanda.tipo_cambio.referencias;
+      document.getElementById("fx-callout")!.textContent =
+        `Última referencia (${r.oficial_compra_fecha}): compra oficial ${fmtFx(r.oficial_compra)}, mercado P2P ${fmtFx(r.mercado_p2p)} y paridad histórica ${fmtFx(r.fijo_historico)} (brecha de +${fmtDec(r.brecha_vs_fijo_pct)}%).`;
+    }
+
+    function renderCredito() {
+      const box = document.getElementById("credito-chart")!;
+      box.replaceChildren();
+      const longCred = demanda.credito_asfi.serie_anual.flatMap((r: any) => [
+        { anio: String(r.anio), rubro: "Construcción", musd: r.construccion_musd },
+        { anio: String(r.anio), rubro: "Servicios inmobiliarios", musd: r.inmobiliario_musd },
+      ]);
+      box.append(
+        Plot.plot({
+          width: 540,
+          height: 260,
+          marginLeft: 56,
+          marginRight: 16,
+          style: { background: "transparent", fontSize: "12px" },
+          x: { type: "band", label: null },
+          y: { label: "Millones USD", grid: true, tickFormat: (d: number) => fmtInt(d) },
+          color: {
+            domain: ["Construcción", "Servicios inmobiliarios"],
+            range: ["#1d4e6e", "#c27d2c"],
+          },
+          marks: [
+            Plot.barY(longCred, {
+              x: "anio",
+              y: "musd",
+              fill: "rubro",
+              tip: true,
+              title: (d: any) => `${d.anio} · ${d.rubro}: USD ${fmtDec(d.musd)}M`,
+            }),
+            Plot.ruleY([0]),
+          ],
+        })
+      );
+      document.getElementById("credito-nota")!.textContent = demanda.credito_asfi.nota;
+    }
+
+    document.querySelectorAll<HTMLButtonElement>("[data-abs]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        absTab = (btn.dataset.abs || "inventario") as any;
+        document.querySelectorAll("[data-abs]").forEach((b) =>
+          b.setAttribute("aria-pressed", String(b === btn))
+        );
+        renderAbsorcion();
+      });
+    });
+
+    renderAbsorcion();
+    renderTenencia();
+    renderFxFull();
+    renderCredito();
+  }
+
+  init();
+</script>
