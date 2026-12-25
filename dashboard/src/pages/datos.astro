@@ -1,0 +1,335 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+const base = import.meta.env.BASE_URL.endsWith("/")
+  ? import.meta.env.BASE_URL
+  : `${import.meta.env.BASE_URL}/`;
+---
+<BaseLayout
+  title="Datos"
+  eyebrow="Descargas abiertas y consulta directa"
+  subtitle="Descarga las tablas en formato abierto o consulta la muestra reciente de avisos, empresas e indicadores."
+  active="datos"
+>
+  <div class="grid-12">
+    <article class="card col-12">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Descargas</h2>
+          <p class="card-desc">Archivos CSV listos para hojas de cálculo o análisis propio, con encabezados en español.</p>
+        </div>
+      </div>
+      <div class="download-grid">
+        <div class="download-card">
+          <div>
+            <h3 class="card-subtitle-sm">Avisos</h3>
+            <p class="card-desc">Muestra estratificada de avisos recientes por portal, operación, zona, precio y superficie.</p>
+          </div>
+          <a class="download-link" href={`${base}data/avisos_resumen.csv`} download>Descargar CSV</a>
+        </div>
+        <div class="download-card">
+          <div>
+            <h3 class="card-subtitle-sm">Empresas</h3>
+            <p class="card-desc">Sociedades jurídicas vigentes en el padrón oficial inmobiliario y cantidad de agentes vinculados.</p>
+          </div>
+          <a class="download-link" href={`${base}data/empresas_registradas.csv`} download>Descargar CSV</a>
+        </div>
+        <div class="download-card">
+          <div>
+            <h3 class="card-subtitle-sm">Indicadores</h3>
+            <p class="card-desc">Resumen de los 9 departamentos cruzando oferta, precios, rotación, Censo 2024 y crédito ASFI.</p>
+          </div>
+          <a class="download-link" href={`${base}data/indicadores_departamentales.csv`} download>Descargar CSV</a>
+        </div>
+      </div>
+    </article>
+  </div>
+
+  <div class="grid-12">
+    <article class="card col-12">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Catálogo</h2>
+          <p class="card-desc" id="cat-desc">Explora y ordena una muestra estratificada de avisos activos publicados en los 6 portales.</p>
+        </div>
+        <div class="tab-strip" role="tablist" aria-label="Tablas del catálogo">
+          <button type="button" role="tab" class="tab-btn" data-tab="avisos" aria-selected="true">Avisos</button>
+          <button type="button" role="tab" class="tab-btn" data-tab="empresas" aria-selected="false">Empresas</button>
+          <button type="button" role="tab" class="tab-btn" data-tab="indicadores" aria-selected="false">Indicadores</button>
+        </div>
+      </div>
+
+      <div class="control-bar" id="avisos-filters">
+        <div class="control-group">
+          <label class="control-label" for="cat-search">Filtrar</label>
+          <input id="cat-search" class="control-input" type="search" placeholder="Zona, título o portal..." />
+        </div>
+        <div class="control-group">
+          <label class="control-label" for="cat-depto">Departamento</label>
+          <select id="cat-depto" class="control-select">
+            <option value="Todos">Todos</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label class="control-label" for="cat-op">Operación</label>
+          <select id="cat-op" class="control-select">
+            <option value="Todas">Todas</option>
+            <option value="Venta">Venta</option>
+            <option value="Alquiler">Alquiler</option>
+            <option value="Anticrético">Anticrético</option>
+          </select>
+        </div>
+        <span id="cat-count" class="card-desc" style="margin:0;"></span>
+      </div>
+
+      <div class="sr-only" role="status" id="cat-status"></div>
+      <div id="cat-panel"></div>
+    </article>
+  </div>
+
+  <dialog id="listing-dialog" class="editorial-dialog" closedby="any" aria-labelledby="listing-dialog-title">
+    <div class="dialog-head">
+      <h2 id="listing-dialog-title" class="card-title">Ficha</h2>
+      <button type="button" class="dialog-close" id="close-listing-dialog">Cerrar</button>
+    </div>
+    <div class="dialog-body" id="listing-dialog-body"></div>
+  </dialog>
+</BaseLayout>
+
+<script>
+  import {
+    fmtInt,
+    fmtDec,
+    fmtPct,
+    fmtUsd,
+    fmtBob,
+    normText,
+    bindDialogLightDismiss,
+    initSortableTable,
+    setCell,
+  } from "../lib/ui.js";
+
+  const base = document.body.dataset.base || "/";
+  let activeTab: "avisos" | "empresas" | "indicadores" = "avisos";
+
+  async function init() {
+    const [avisos, oferta, territorio] = await Promise.all([
+      fetch(`${base}data/catalogo_avisos.json`).then((r) => r.json()),
+      fetch(`${base}data/oferta.json`).then((r) => r.json()),
+      fetch(`${base}data/territorio.json`).then((r) => r.json()),
+    ]);
+
+    const deptoSel = document.getElementById("cat-depto") as HTMLSelectElement;
+    const opSel = document.getElementById("cat-op") as HTMLSelectElement;
+    const searchInput = document.getElementById("cat-search") as HTMLInputElement;
+    const filtersBar = document.getElementById("avisos-filters")!;
+    const countEl = document.getElementById("cat-count")!;
+    const panel = document.getElementById("cat-panel")!;
+    const desc = document.getElementById("cat-desc")!;
+    const statusEl = document.getElementById("cat-status")!;
+    const dialog = document.getElementById("listing-dialog") as HTMLDialogElement;
+    const dialogBody = document.getElementById("listing-dialog-body")!;
+    bindDialogLightDismiss(dialog);
+    document.getElementById("close-listing-dialog")?.addEventListener("click", () => dialog.close());
+
+    for (const d of [...new Set(avisos.map((a: any) => a.departamento))].sort() as string[]) {
+      const opt = document.createElement("option");
+      opt.value = d;
+      opt.textContent = d;
+      deptoSel.append(opt);
+    }
+
+    function openListing(item: any) {
+      dialogBody.replaceChildren();
+      const title = document.createElement("p");
+      title.style.margin = "0 0 12px";
+      title.style.fontWeight = "600";
+      title.textContent = item.titulo;
+
+      const dl = document.createElement("dl");
+      dl.className = "detail-dl";
+      for (const [k, v] of [
+        ["Portal", item.portal],
+        ["Operación", item.operacion],
+        ["Tipología", item.tipologia],
+        ["Ubicación", `${item.zona} · ${item.municipio}, ${item.departamento}`],
+        ["Precio en USD", fmtUsd(item.precio_usd)],
+        ["Precio en Bs", fmtBob(item.precio_bob)],
+        ["Superficie", item.superficie ? `${fmtInt(item.superficie)} m²` : "—"],
+        ["USD por m²", item.usd_m2 ? fmtUsd(item.usd_m2) : "—"],
+        ["Inmobiliaria", item.inmobiliaria],
+        ["Publicado", item.fecha || "—"],
+      ]) {
+        const div = document.createElement("div");
+        const dt = document.createElement("dt");
+        dt.textContent = k;
+        const dd = document.createElement("dd");
+        dd.textContent = v;
+        div.append(dt, dd);
+        dl.append(div);
+      }
+      dialogBody.append(title, dl);
+      if (item.enlace && item.enlace.startsWith("https://")) {
+        const a = document.createElement("a");
+        a.className = "download-link";
+        a.href = item.enlace;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = "Ver anuncio original";
+        dialogBody.append(a);
+      }
+      dialog.showModal();
+    }
+
+    function buildTable(id: string, captionText: string, cols: Array<{ label: string; type: string; sort?: string }>) {
+      const wrap = document.createElement("div");
+      wrap.className = "table-wrapper";
+      wrap.setAttribute("tabindex", "0");
+      wrap.setAttribute("role", "region");
+      wrap.setAttribute("aria-labelledby", `${id}-caption`);
+
+      const table = document.createElement("table");
+      table.id = id;
+      table.className = "editorial-table table-stack";
+
+      const caption = document.createElement("caption");
+      caption.id = `${id}-caption`;
+      caption.textContent = captionText;
+
+      const thead = document.createElement("thead");
+      const tr = document.createElement("tr");
+      for (const c of cols) {
+        const th = document.createElement("th");
+        th.setAttribute("scope", "col");
+        th.setAttribute("data-type", c.type);
+        if (c.sort) th.setAttribute("aria-sort", c.sort);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.setAttribute("commandfor", id);
+        btn.setAttribute("command", "--sort");
+        btn.setAttribute("aria-description", "Ordenable");
+        btn.textContent = `${c.label} `;
+        const icon = document.createElement("span");
+        icon.className = "sort-icon";
+        icon.setAttribute("aria-hidden", "true");
+        btn.append(icon);
+        th.append(btn);
+        tr.append(th);
+      }
+      thead.append(tr);
+
+      const tbody = document.createElement("tbody");
+      table.append(caption, thead, tbody);
+      wrap.append(table);
+      return { wrap, table, tbody };
+    }
+
+    function renderPanel() {
+      panel.replaceChildren();
+      if (activeTab === "avisos") {
+        filtersBar.style.display = "flex";
+        desc.textContent = "Muestra estratificada de avisos recientes por portal y operación. Haz clic en una fila para ver la ficha.";
+        const q = normText(searchInput.value);
+        const dep = deptoSel.value;
+        const op = opSel.value;
+        const filtered = avisos.filter((a: any) => {
+          if (dep !== "Todos" && a.departamento !== dep) return false;
+          if (op !== "Todas" && a.operacion !== op) return false;
+          if (q && !normText(`${a.titulo} ${a.zona} ${a.municipio} ${a.portal} ${a.inmobiliaria}`).includes(q)) return false;
+          return true;
+        });
+        const shown = filtered.slice(0, 80);
+        countEl.textContent = `Mostrando ${shown.length} de ${filtered.length} coincidencias`;
+
+        const { wrap, table, tbody } = buildTable("cat-avisos-table", "Muestra de avisos inmobiliarios publicados", [
+          { label: "Inmueble", type: "text" },
+          { label: "Operación", type: "text" },
+          { label: "Departamento", type: "text" },
+          { label: "Zona", type: "text" },
+          { label: "Portal", type: "text" },
+          { label: "Precio USD", type: "number" },
+          { label: "Superficie", type: "number" },
+        ]);
+        for (const a of shown) {
+          const tr = document.createElement("tr");
+          tr.className = "clickable";
+          tr.addEventListener("click", () => openListing(a));
+          setCell(tr, a.titulo, { header: true });
+          setCell(tr, a.operacion, { label: "Operación" });
+          setCell(tr, a.departamento, { label: "Departamento" });
+          setCell(tr, a.zona, { label: "Zona" });
+          setCell(tr, a.portal, { label: "Portal" });
+          setCell(tr, fmtUsd(a.precio_usd), { num: true, value: a.precio_usd ?? "", label: "Precio USD" });
+          setCell(tr, a.superficie ? `${fmtInt(a.superficie)} m²` : "—", { num: true, value: a.superficie ?? "", label: "Superficie" });
+          tbody.append(tr);
+        }
+        panel.append(wrap);
+        initSortableTable(table, statusEl);
+      } else if (activeTab === "empresas") {
+        filtersBar.style.display = "none";
+        desc.textContent = "Sociedades jurídicas vigentes registradas oficialmente y su número de agentes vinculados.";
+        const { wrap, table, tbody } = buildTable("cat-emp-table", "Empresas registradas vigentes", [
+          { label: "Razón social", type: "text" },
+          { label: "NIT", type: "text" },
+          { label: "Estado", type: "text" },
+          { label: "Vigencia", type: "text" },
+          { label: "Agentes", type: "number", sort: "descending" },
+        ]);
+        for (const e of oferta.empresas) {
+          const tr = document.createElement("tr");
+          setCell(tr, e.razon_social, { header: true });
+          setCell(tr, e.nit, { label: "NIT" });
+          setCell(tr, e.estado, { label: "Estado" });
+          setCell(tr, e.vigencia || "—", { label: "Vigencia" });
+          setCell(tr, fmtInt(e.agentes_count), { num: true, value: e.agentes_count, label: "Agentes" });
+          tbody.append(tr);
+        }
+        panel.append(wrap);
+        initSortableTable(table, statusEl);
+      } else {
+        filtersBar.style.display = "none";
+        desc.textContent = "Tabla consolidada de los 9 departamentos con oferta, rotación, tenencia censal y crédito empresarial.";
+        const { wrap, table, tbody } = buildTable("cat-ind-table", "Indicadores consolidados por departamento", [
+          { label: "Departamento", type: "text" },
+          { label: "Avisos", type: "number", sort: "descending" },
+          { label: "USD/m²", type: "number" },
+          { label: "Rotación", type: "number" },
+          { label: "Población", type: "number" },
+          { label: "Alquiler + Ant.", type: "number" },
+          { label: "Crédito M USD", type: "number" },
+        ]);
+        for (const d of [...territorio.departamentos].sort((a: any, b: any) => b.avisos - a.avisos)) {
+          const tr = document.createElement("tr");
+          setCell(tr, d.departamento, { header: true });
+          setCell(tr, fmtInt(d.avisos), { num: true, value: d.avisos, label: "Avisos" });
+          setCell(tr, d.m2_mercado ? `$${fmtInt(d.m2_mercado)}` : "—", { num: true, value: d.m2_mercado ?? "", label: "USD/m²" });
+          setCell(tr, fmtPct(d.rotacion_pct), { num: true, value: d.rotacion_pct, label: "Rotación" });
+          setCell(tr, fmtInt(d.poblacion), { num: true, value: d.poblacion, label: "Población" });
+          const aa = d.hogares_alquiler + d.hogares_anticretico;
+          setCell(tr, fmtInt(aa), { num: true, value: aa, label: "Alquiler + Ant." });
+          setCell(tr, fmtDec(d.credito_sector_musd), { num: true, value: d.credito_sector_musd, label: "Crédito M USD" });
+          tbody.append(tr);
+        }
+        panel.append(wrap);
+        initSortableTable(table, statusEl);
+      }
+    }
+
+    document.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeTab = (btn.dataset.tab || "avisos") as any;
+        document.querySelectorAll("[data-tab]").forEach((b) =>
+          b.setAttribute("aria-selected", String(b === btn))
+        );
+        renderPanel();
+      });
+    });
+
+    deptoSel.addEventListener("change", renderPanel);
+    opSel.addEventListener("change", renderPanel);
+    searchInput.addEventListener("input", renderPanel);
+
+    renderPanel();
+  }
+
+  init();
+</script>

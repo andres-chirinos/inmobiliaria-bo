@@ -1,0 +1,187 @@
+---
+import "@fontsource/source-serif-4/600.css";
+import "@fontsource/source-serif-4/700.css";
+import "@fontsource/inter/400.css";
+import "@fontsource/inter/500.css";
+import "@fontsource/inter/600.css";
+import "../styles/global.css";
+
+interface Props {
+  title: string;
+  eyebrow: string;
+  subtitle: string;
+  source?: string;
+  active: "resumen" | "oferta" | "demanda" | "territorio" | "datos";
+}
+
+const {
+  title,
+  eyebrow,
+  subtitle,
+  source = "6 portales · Censo 2024 · ASFI · BCB",
+  active,
+} = Astro.props;
+
+const base = import.meta.env.BASE_URL.endsWith("/")
+  ? import.meta.env.BASE_URL
+  : `${import.meta.env.BASE_URL}/`;
+
+const href = (path: string) => `${base}${path}`;
+---
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} — Inmuebles</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231d4e6e'/%3E%3Ccircle cx='8' cy='8' r='3.5' fill='%23fafaf8'/%3E%3C/svg%3E" />
+    <meta name="description" content={subtitle} />
+  </head>
+  <body data-base={base}>
+    <header class="site-header">
+      <div class="nav-inner">
+        <a class="brand" href={href("")}>
+          <span class="brand-mark" aria-hidden="true"></span>
+          Inmuebles
+        </a>
+
+        <nav class="nav-links" aria-label="Navegación principal">
+          <a class="nav-link" href={href("")} aria-current={active === "resumen" ? "page" : undefined}>Resumen</a>
+          <a class="nav-link" href={href("oferta/")} aria-current={active === "oferta" ? "page" : undefined}>Oferta</a>
+          <a class="nav-link" href={href("demanda/")} aria-current={active === "demanda" ? "page" : undefined}>Demanda</a>
+          <span class="nav-divider" aria-hidden="true"></span>
+          <a class="nav-link" href={href("territorio/")} aria-current={active === "territorio" ? "page" : undefined}>Territorio</a>
+          <a class="nav-link" href={href("datos/")} aria-current={active === "datos" ? "page" : undefined}>Datos</a>
+        </nav>
+
+        <button type="button" class="nav-action" id="open-search-btn">
+          Buscar
+        </button>
+      </div>
+    </header>
+
+    <main class="page-main">
+      <section class="page-header">
+        <div>
+          <p class="page-eyebrow">{eyebrow}</p>
+          <h1 class="page-title">{title}</h1>
+          <p class="page-subtitle">{subtitle}</p>
+        </div>
+        <span class="source-pill">Fuente: {source}</span>
+      </section>
+
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <span>
+          Fuentes: InfoCasas, Century 21, RE/MAX, ALFA Inmobiliaria, Bien Inmuebles, Elite Group, Padrón Inmobiliario, INE (Censo 2024), ASFI y BCB.
+        </span>
+        <span>Observatorio abierto · Licencia CC BY 4.0</span>
+      </div>
+    </footer>
+
+    <dialog id="search-dialog" class="editorial-dialog" closedby="any" aria-labelledby="search-dialog-title">
+      <div class="dialog-head">
+        <h2 id="search-dialog-title" class="card-title">Buscar</h2>
+        <button type="button" class="dialog-close" id="close-search-btn">Cerrar</button>
+      </div>
+      <div class="dialog-body">
+        <label class="control-label" for="global-search-input">Departamentos, municipios, zonas, portales o inmobiliarias</label>
+        <input
+          id="global-search-input"
+          class="control-input"
+          style="width:100%;margin-top:6px;"
+          type="search"
+          placeholder="Ej. Santa Cruz, Equipetrol, Sopocachi, Cochabamba, Century 21..."
+          autocomplete="off"
+        />
+        <p id="search-count" class="card-desc" style="margin-top:8px;"></p>
+        <ul id="search-results" class="search-results"></ul>
+      </div>
+    </dialog>
+
+    <script>
+      import { bindDialogLightDismiss, normText } from "../lib/ui.js";
+
+      const base = document.body.dataset.base || "/";
+      const dialog = document.getElementById("search-dialog") as HTMLDialogElement | null;
+      const openBtn = document.getElementById("open-search-btn");
+      const closeBtn = document.getElementById("close-search-btn");
+      const input = document.getElementById("global-search-input") as HTMLInputElement | null;
+      const resultsEl = document.getElementById("search-results");
+      const countEl = document.getElementById("search-count");
+
+      bindDialogLightDismiss(dialog);
+
+      let indexCache: Array<{ tipo: string; titulo: string; subtitulo: string; ruta: string }> | null = null;
+
+      async function loadSearchIndex() {
+        if (indexCache) return indexCache;
+        const res = await fetch(`${base}data/search_index.json`);
+        indexCache = await res.json();
+        return indexCache || [];
+      }
+
+      function renderResults(items: Array<{ tipo: string; titulo: string; subtitulo: string; ruta: string }>, query: string) {
+        if (!resultsEl || !countEl) return;
+        const q = normText(query);
+        const filtered = q
+          ? items.filter((it) => normText(`${it.tipo} ${it.titulo} ${it.subtitulo}`).includes(q))
+          : items.slice(0, 12);
+
+        const shown = filtered.slice(0, 20);
+        countEl.textContent = q
+          ? `${filtered.length} coincidencia${filtered.length === 1 ? "" : "s"}`
+          : `Mostrando ${shown.length} de ${items.length} referencias`;
+
+        resultsEl.replaceChildren();
+        for (const it of shown) {
+          const li = document.createElement("li");
+          const a = document.createElement("a");
+          a.href = `${base}${it.ruta}`;
+          const left = document.createElement("div");
+          const strong = document.createElement("strong");
+          strong.textContent = it.titulo;
+          const meta = document.createElement("span");
+          meta.className = "search-item-meta";
+          meta.textContent = it.subtitulo;
+          left.append(strong, meta);
+
+          const badge = document.createElement("span");
+          badge.className = "pill pill-neutral";
+          badge.textContent = it.tipo;
+
+          a.append(left, badge);
+          a.addEventListener("click", () => dialog?.close());
+          li.append(a);
+          resultsEl.append(li);
+        }
+      }
+
+      openBtn?.addEventListener("click", async () => {
+        if (!dialog) return;
+        dialog.showModal();
+        const items = await loadSearchIndex();
+        renderResults(items, input?.value || "");
+        input?.focus();
+      });
+
+      closeBtn?.addEventListener("click", () => dialog?.close());
+
+      input?.addEventListener("input", async () => {
+        const items = await loadSearchIndex();
+        renderResults(items, input.value);
+      });
+
+      window.addEventListener("keydown", (ev) => {
+        const tag = (document.activeElement?.tagName || "").toUpperCase();
+        if (ev.key === "/" && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+          ev.preventDefault();
+          openBtn?.click();
+        }
+      });
+    </script>
+  </body>
+</html>
