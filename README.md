@@ -186,3 +186,31 @@ Entrada lista para registrar en `andres-chirinos/datos-bo` (reemplazar `sha` por
 - **Bimonetarismo y tipo de cambio:** En Bolivia coexisten avisos en `BOB` y `USD`, y cada portal usa un tipo de cambio distinto para sus conversiones visuales (`6.96` en `c21`, `~11.91` en `remax`). El dataset conserva el precio/moneda original (`price`, `currency`) junto con `exchange_rate_source`. Véase [`odkn/rules/moneda_tipo_cambio.md`](odkn/rules/moneda_tipo_cambio.md).
 - **Anticrético:** Separado explícitamente en `operation = 'anticretico'` porque representa un depósito de capital reembolsable, no un canon mensual. Véase [`odkn/concepts/anticretico.md`](odkn/concepts/anticretico.md).
 - **Privacidad de agencias y agentes:** Véanse [`odkn/rules/reconciliacion_agencias_renapsi.md`](odkn/rules/reconciliacion_agencias_renapsi.md) y [`odkn/services/renapsi_agentes.md`](odkn/services/renapsi_agentes.md).
+
+## Explorador Web Editorial (Oferta y Demanda)
+
+El directorio [`dashboard/`](dashboard/) implementa un explorador público minimalista en **Astro 5 + Observable Plot + D3 Geo** (100% *offline-first*, sin CDNs ni rastreadores externos) que cruza:
+
+- **Oferta y absorción observada (`data/`):** `26,767` avisos activos en 6 portales, `282,255` registros diarios de `price_history.parquet` (salidas/rotación, ingresos, rebajas y antigüedad) y el padrón corporativo RENAPSI (`96` sociedades vigentes, `148` agentes vinculados sin CI).
+- **Señales estructurales de demanda (`datos-bo`):**
+  - **INE — Censo de Población y Vivienda 2024** (archivo completo en Parquet con los 9 departamentos: `4,490,488` viviendas, `82,575` vacantes para alquilar/vender, tenencia en alquiler/anticrético/propia en pago).
+  - **ASFI — Cartera de créditos a unidades económicas (2012–2021, USD)** en construcción y servicios inmobiliarios empresariales (`dashboard/src/data/demanda_referencia.json`).
+  - **BCB y mercado P2P (2024–2026):** brecha entre paridad fija histórica (`Bs 6,96`), referencial BCB, oficial de compra (`Bs 11,68`) y mercado P2P (`Bs 11,50`).
+
+```bash
+# 1. Sincronizar datos en modo solo lectura (data/ -> dashboard/public/data/)
+uv run --no-project --with pyarrow --with duckdb --with pyyaml python3 dashboard/scripts/sync_data.py
+
+# 2. Vista previa local y compilación estática
+cd dashboard
+npm ci
+npm run dev      # http://localhost:4321/
+npm run build    # salida estática en dashboard/dist/
+
+# 3. Verificación automática con Playwright (5 rutas × escritorio y móvil)
+npx playwright install --with-deps chromium
+BASE_PATH=/inmobiliaria-bo/ npm run verify
+```
+
+El workflow [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml) sincroniza los datos, compila Astro 5 con `SITE_URL`/`BASE_PATH` dinámicos, ejecuta Playwright en cada PR/push y publica `odkn/` junto al sitio estático en GitHub Pages.
+
