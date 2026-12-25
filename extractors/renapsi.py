@@ -24,6 +24,7 @@ import datetime as dt
 import email.utils
 import json
 import logging
+import math
 import os
 import random
 import re
@@ -44,6 +45,7 @@ from extractors.common import (
     write_csv,
     write_parquet,
 )
+from extractors.renapsi_crosswalk import strip_ipi
 
 logger = logging.getLogger(__name__)
 
@@ -161,9 +163,10 @@ FALLBACK_KEYWORDS: tuple[str, ...] = (
 
 _ISO_DATE_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})")
 _UUID_RE = re.compile(
-    r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
 )
 _RETRYABLE_STATUSES = frozenset({429, 500, 502, 503, 504})
+MAX_RETRY_WAIT_SECONDS = 300.0
 
 
 class RenapsiExtractionError(RuntimeError):
@@ -183,25 +186,35 @@ class RouteRateState:
 
 
 def parse_retry_after(header_value: str | None, default_seconds: float = 60.0) -> float:
-    """Interpreta ``Retry-After`` en segundos o fecha HTTP."""
+    """Interpreta ``Retry-After`` en segundos o fecha HTTP, acotado a ``[0, 300]``."""
+    safe_default = (
+        min(MAX_RETRY_WAIT_SECONDS, max(0.0, default_seconds))
+        if math.isfinite(default_seconds)
+        else 60.0
+    )
     if not header_value:
-        return default_seconds
+        return safe_default
     raw = header_value.strip()
     if not raw:
-        return default_seconds
+        return safe_default
     try:
         secs = float(raw)
-        return max(0.0, secs)
     except ValueError:
-        pass
+        secs = None
+    if secs is not None:
+        if not math.isfinite(secs):
+            return safe_default
+        return min(MAX_RETRY_WAIT_SECONDS, max(0.0, secs))
     try:
         target = email.utils.parsedate_to_datetime(raw)
         if target.tzinfo is None:
             target = target.replace(tzinfo=dt.UTC)
         delta = (target - dt.datetime.now(dt.UTC)).total_seconds()
-        return max(0.0, delta)
-    except (TypeError, ValueError):
-        return default_seconds
+        if not math.isfinite(delta):
+            return safe_default
+        return min(MAX_RETRY_WAIT_SECONDS, max(0.0, delta))
+    except (TypeError, ValueError, OverflowError):
+        return safe_default
 
 
 def _parse_optional_int(value: str | None) -> int | None:
@@ -218,9 +231,29 @@ def _parse_optional_float(value: str | None) -> float | None:
         return None
     try:
         val = float(value.strip())
-        return val if val >= 0 else None
+        return val if math.isfinite(val) and val >= 0 else None
     except ValueError:
         return None
+
+
+def _clean_text(value: Any) -> str:
+    """Elimina comentarios HTML y caracteres invisibles IPI preservando el texto."""
+    if value is None:
+        return ""
+    return clean_str(strip_ipi(str(value))) or ""
+
+
+def _parse_vigente(value: Any) -> bool:
+    """Interpreta booleano ``vigente`` de forma estricta (fail-closed False)."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        norm = value.strip().lower()
+        if norm in {"true", "1"}:
+            return True
+        if norm in {"false", "0"}:
+            return False
+    return False
 
 
 def _normalize_iso_date(value: Any) -> str:
@@ -300,7 +333,7 @@ class RouteRateLimiter:
         state.last_reset = reset
 
         wait_s = self.default_delay
-        if remaining is not None and remaining <= 1:
+        if remaining is not None and remaining <= 0:
             if reset is not None:
                 bounded_reset = min(max(reset, 0.0), 120.0)
                 wait_s = max(wait_s, bounded_reset + self.jitter_fn(bounded_reset))
@@ -309,8 +342,13 @@ class RouteRateLimiter:
         state.next_allowed_at = now + wait_s
 
     def record_429(self, route: str, retry_after_s: float) -> float:
-        jitter = self.jitter_fn(retry_after_s)
-        wait_s = max(0.0, retry_after_s) + jitter
+        bounded = (
+            min(MAX_RETRY_WAIT_SECONDS, max(0.0, retry_after_s))
+            if math.isfinite(retry_after_s)
+            else 60.0
+        )
+        jitter = self.jitter_fn(bounded)
+        wait_s = min(MAX_RETRY_WAIT_SECONDS, max(0.0, bounded + jitter))
         state = self._state(route)
         state.next_allowed_at = self.clock_fn() + wait_s
         return wait_s
@@ -503,17 +541,21 @@ class RenapsiExtractor:
 
                 # Filtro estricto de privacidad: fail-closed ante cualquier valor != False.
                 if item.get("unipersonal") is not False:
+                    corporate_by_id.pop(row_id, None)
                     if row_id not in seen_unipersonal_ids:
                         seen_unipersonal_ids.add(row_id)
                         nit_len_histogram[_nit_length_bucket(item.get("nit"))] += 1
                     continue
 
+                if row_id in seen_unipersonal_ids:
+                    continue
+
                 if row_id not in corporate_by_id:
                     corporate_by_id[row_id] = {
                         "id": row_id,
-                        "nit": clean_str(item.get("nit")) or "",
-                        "razon_social": clean_str(item.get("razonSocial")) or "",
-                        "vigente": bool(item.get("vigente")),
+                        "nit": _clean_text(item.get("nit")),
+                        "razon_social": _clean_text(item.get("razonSocial")),
+                        "vigente": _parse_vigente(item.get("vigente")),
                         "fecha_vigencia": _normalize_iso_date(item.get("fechaVigencia")),
                         "unipersonal": False,
                     }
@@ -627,7 +669,7 @@ class RenapsiExtractor:
 
     def fetch_empresa_detail(self, empresa_id: str) -> dict[str, Any]:
         """Obtiene detalle de una empresa corporativa por UUID."""
-        if not _UUID_RE.match(empresa_id):
+        if not isinstance(empresa_id, str) or not _UUID_RE.fullmatch(empresa_id):
             raise ValueError("empresa_id debe ser un UUID válido")
         _, payload = self._get_json(
             "empresas_detail",
@@ -655,7 +697,7 @@ class RenapsiExtractor:
         for ag in raw_agentes:
             if not isinstance(ag, dict):
                 continue
-            nombre = clean_str(ag.get("nombre")) or ""
+            nombre = _clean_text(ag.get("nombre"))
             if not nombre:
                 continue
             agentes.append(
@@ -666,9 +708,9 @@ class RenapsiExtractor:
             )
         return {
             "unipersonal": False,
-            "nit": clean_str(datos.get("nit")) or "",
-            "razon_social": clean_str(datos.get("razonSocial")) or "",
-            "vigente": bool(datos.get("vigente")),
+            "nit": _clean_text(datos.get("nit")),
+            "razon_social": _clean_text(datos.get("razonSocial")),
+            "vigente": _parse_vigente(datos.get("vigente")),
             "fecha_vigencia": _normalize_iso_date(datos.get("fechaVigencia")),
             "agentes": agentes,
         }
@@ -693,19 +735,40 @@ class RenapsiExtractor:
         list_meta_path = checkpoint_dir / "list_meta.json" if checkpoint_dir else None
         details_ckpt_dir = checkpoint_dir / "details" if checkpoint_dir else None
 
+        list_result: dict[str, Any] | None = None
         if list_meta_path and list_meta_path.exists() and not refresh_list:
             logger.info("Resuming corporate list from checkpoint: %s", list_meta_path)
-            list_result = json.loads(list_meta_path.read_text(encoding="utf-8"))
-        else:
+            try:
+                loaded_list = json.loads(list_meta_path.read_text(encoding="utf-8"))
+                if not isinstance(loaded_list, dict) or not isinstance(
+                    loaded_list.get("corporate_records"), list
+                ):
+                    raise TypeError("list_meta.json inválido")
+                list_result = loaded_list
+            except (json.JSONDecodeError, OSError, TypeError, ValueError) as exc:
+                logger.warning(
+                    "Corrupt list checkpoint %s (%s); re-fetching list.",
+                    list_meta_path,
+                    exc,
+                )
+                list_result = None
+
+        if list_result is None:
             list_result = self.enumerate_empresas(mode=mode, allow_partial=allow_partial)
             # Reafirma exclusión de unipersonal antes de escribir cualquier checkpoint.
-            corp_only = [r for r in list_result["corporate_records"] if r.get("unipersonal") is False]
+            corp_only = [
+                r
+                for r in list_result["corporate_records"]
+                if isinstance(r, dict) and r.get("unipersonal") is False
+            ]
             list_result["corporate_records"] = corp_only
             if list_meta_path:
                 _write_json_atomic(list_meta_path, list_result)
 
         corporate_records: list[dict[str, Any]] = [
-            dict(r) for r in list_result["corporate_records"] if r.get("unipersonal") is False
+            dict(r)
+            for r in list_result["corporate_records"]
+            if isinstance(r, dict) and r.get("unipersonal") is False and r.get("id")
         ]
         nit_hist = collections.Counter(
             {str(k): int(v) for k, v in list_result.get("unipersonal_nit_length_histogram", {}).items()}
@@ -734,13 +797,39 @@ class RenapsiExtractor:
             ckpt_file = details_ckpt_dir / f"{empresa_id}.json" if details_ckpt_dir else None
             if not skip_details:
                 if ckpt_file and ckpt_file.exists():
-                    detail = json.loads(ckpt_file.read_text(encoding="utf-8"))
-                    detail_fetched = True
-                elif max_details is None or fetched_attempts < max_details:
+                    try:
+                        loaded_detail = json.loads(ckpt_file.read_text(encoding="utf-8"))
+                        if not isinstance(loaded_detail, dict):
+                            raise TypeError("detail checkpoint no es un objeto")
+                        if loaded_detail.get("unipersonal") is not False:
+                            logger.warning(
+                                "Cached detail %d/%d flagged unipersonal/invalid; record withheld.",
+                                idx,
+                                total_corp,
+                            )
+                            unipersonal_excluded_count += 1
+                            nit_hist[
+                                str(
+                                    loaded_detail.get("nit_length")
+                                    or _nit_length_bucket(loaded_detail.get("nit"))
+                                )
+                            ] += 1
+                            continue
+                        detail = loaded_detail
+                        detail_fetched = True
+                    except (json.JSONDecodeError, OSError, TypeError, ValueError) as exc:
+                        logger.warning(
+                            "Corrupt detail checkpoint %s (%s); re-fetching.",
+                            ckpt_file,
+                            exc,
+                        )
+                        detail = None
+                        detail_fetched = False
+                if not detail_fetched and (max_details is None or fetched_attempts < max_details):
                     fetched_attempts += 1
                     try:
                         detail = self.fetch_empresa_detail(empresa_id)
-                        if detail.get("unipersonal") is True:
+                        if detail.get("unipersonal") is not False:
                             logger.warning(
                                 "Detail response %d/%d flagged unipersonal; record withheld.",
                                 idx,
@@ -775,22 +864,24 @@ class RenapsiExtractor:
             agentes_list: list[dict[str, str]] = []
             if detail and detail.get("unipersonal") is False:
                 if detail.get("nit"):
-                    rec["nit"] = detail["nit"]
+                    rec["nit"] = _clean_text(detail["nit"])
                 if detail.get("razon_social"):
-                    rec["razon_social"] = detail["razon_social"]
+                    rec["razon_social"] = _clean_text(detail["razon_social"])
                 if "vigente" in detail:
-                    rec["vigente"] = bool(detail["vigente"])
-                if detail.get("fecha_vigencia"):
-                    rec["fecha_vigencia"] = detail["fecha_vigencia"]
+                    rec["vigente"] = _parse_vigente(detail["vigente"])
+                if "fecha_vigencia" in detail:
+                    rec["fecha_vigencia"] = _normalize_iso_date(detail.get("fecha_vigencia"))
                 agentes_list = list(detail.get("agentes") or [])
 
+            clean_nit = _clean_text(rec.get("nit"))
+            clean_razon = _clean_text(rec.get("razon_social"))
             final_empresas.append(
                 {
                     "id": empresa_id,
-                    "nit": rec.get("nit") or "",
-                    "razon_social": rec.get("razon_social") or "",
-                    "vigente": bool(rec.get("vigente")),
-                    "fecha_vigencia": rec.get("fecha_vigencia") or "",
+                    "nit": clean_nit,
+                    "razon_social": clean_razon,
+                    "vigente": _parse_vigente(rec.get("vigente")),
+                    "fecha_vigencia": _normalize_iso_date(rec.get("fecha_vigencia")),
                     "unipersonal": False,
                     "agentes_count": len(agentes_list),
                     "detail_fetched": detail_fetched,
@@ -800,7 +891,9 @@ class RenapsiExtractor:
             )
 
             for ag in agentes_list:
-                nombre = clean_str(ag.get("nombre")) or ""
+                nombre = _clean_text(ag.get("nombre"))
+                if not nombre:
+                    continue
                 desde = _normalize_iso_date(ag.get("desde"))
                 dedup_key = (empresa_id, nombre, desde)
                 if dedup_key in seen_agent_keys:
@@ -809,8 +902,8 @@ class RenapsiExtractor:
                 agentes_rows.append(
                     {
                         "empresa_id": empresa_id,
-                        "empresa_nit": rec.get("nit") or "",
-                        "empresa_razon_social": rec.get("razon_social") or "",
+                        "empresa_nit": clean_nit,
+                        "empresa_razon_social": clean_razon,
                         "agente_nombre": nombre,
                         "vinculado_desde": desde,
                         "snapshot_date": snapshot_date,
@@ -916,7 +1009,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--allow-partial",
         action="store_true",
-        help="Permite continuar si len(unique_ids) != datos.total.",
+        help="Permite continuar si len(unique_ids) != datos.total o si hay detalles fallidos.",
     )
     parser.add_argument(
         "--refresh-list",
@@ -969,6 +1062,12 @@ def main(argv: list[str] | None = None) -> int:
         ext["details_failed"],
         ext["agentes_vinculados_rows"],
     )
+    if ext["details_failed"] > 0 and not args.allow_partial:
+        logger.error(
+            "RENAPSI extraction finished with details_failed=%d (use --allow-partial to override exit code).",
+            ext["details_failed"],
+        )
+        return 1
     return 0
 
 
