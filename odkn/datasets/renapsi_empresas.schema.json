@@ -16,7 +16,7 @@
     {
       "name": "razon_social",
       "type": "string",
-      "description": "Razón social registrada de la empresa jurídica (neutralizada ante prefijos de fórmula)",
+      "description": "Razón social registrada de la empresa jurídica (valor de archivo sin caracteres invisibles IPI; la neutralización de prefijos de fórmula para hojas de cálculo se aplica en odkn/classifications/)",
       "constraints": { "required": true }
     },
     {

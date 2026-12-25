@@ -88,7 +88,7 @@ Relación de agentes inmobiliarios actualmente vinculados a las **96 personas ju
 ## Privacidad y Guardrails
 
 - **Sin número de documento (`CI`/`CIE`)**: el endpoint de detalle empresarial no expone documentos de identidad ni UUID de agentes, y este dataset carece de cualquier columna `ci`.
-- **Contiene nombres completos públicos**: la política `.odkn/policy/datasets/renapsi_agentes_vinculados.policy.json` declara `has_personal_data: true` y `allow_external_llm_context: true`. En `odkn catalog export`, el indicador `has_personal_data: true` suprime automáticamente las vistas previas estáticas de CSV.
+- **Contiene nombres completos públicos**: la política `.odkn/policy/datasets/renapsi_agentes_vinculados.policy.json` declara `has_personal_data: true` y `allow_external_llm_context: true`. En `odkn catalog export`, el indicador `has_personal_data: true` suprime automáticamente las vistas previas estáticas de CSV (en distribuciones remotas con `ref:`, `odkn catalog export` reporta `previews_omitted_personal_data: 0` porque no se emite ninguna fila de vista previa).
 - En el corte inicial del `2026-12-24` se registraron **`148` filas** de vinculación distribuidas en `20` de las `96` empresas jurídicas (`vinculado_desde` entre `2026-12-08` y `2026-12-24`).
 
 Para verificar un agente por número de documento exacto (`CI`/`CIE`), utilice únicamente el servicio separado [Consulta de Agente por Documento](../services/renapsi_agentes.md).
