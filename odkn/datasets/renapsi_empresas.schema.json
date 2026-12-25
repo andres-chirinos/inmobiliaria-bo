@@ -1,0 +1,65 @@
+{
+  "$schema": "https://specs.frictionlessdata.io/schemas/table-schema.json",
+  "fields": [
+    {
+      "name": "id",
+      "type": "string",
+      "description": "Identificador UUID v4 de la empresa en RENAPSI (clave primaria)",
+      "constraints": { "required": true, "unique": true }
+    },
+    {
+      "name": "nit",
+      "type": "string",
+      "description": "Número de Identificación Tributaria (NIT) de persona jurídica (cadena de dígitos, preserva ceros a la izquierda)",
+      "constraints": { "required": true, "pattern": "^[0-9]+$" }
+    },
+    {
+      "name": "razon_social",
+      "type": "string",
+      "description": "Razón social registrada de la empresa jurídica (valor de archivo sin caracteres invisibles IPI; la neutralización de prefijos de fórmula para hojas de cálculo se aplica en odkn/classifications/)",
+      "constraints": { "required": true }
+    },
+    {
+      "name": "vigente",
+      "type": "boolean",
+      "description": "Indica si el registro RENAPSI se encuentra vigente en la fecha del corte",
+      "constraints": { "required": true }
+    },
+    {
+      "name": "fecha_vigencia",
+      "type": "date",
+      "description": "Fecha ISO YYYY-MM-DD de vigencia o vencimiento (vacía si no reportada)"
+    },
+    {
+      "name": "unipersonal",
+      "type": "boolean",
+      "description": "Siempre false en el snapshot público (los registros unipersonal=true se excluyen por privacidad)",
+      "constraints": { "required": true }
+    },
+    {
+      "name": "agentes_count",
+      "type": "integer",
+      "description": "Cantidad de agentes inmobiliarios vinculados actualmente a la empresa",
+      "constraints": { "required": true, "minimum": 0 }
+    },
+    {
+      "name": "detail_fetched",
+      "type": "boolean",
+      "description": "Indica si se obtuvo el detalle individual desde /publico/renapsi/empresas/{id}",
+      "constraints": { "required": true }
+    },
+    {
+      "name": "snapshot_date",
+      "type": "date",
+      "description": "Fecha UTC del corte de extracción (YYYY-MM-DD)",
+      "constraints": { "required": true }
+    },
+    {
+      "name": "scraped_at",
+      "type": "datetime",
+      "description": "Marca temporal UTC RFC 3339 de extracción",
+      "constraints": { "required": true }
+    }
+  ],
+  "primaryKey": "id"
+}

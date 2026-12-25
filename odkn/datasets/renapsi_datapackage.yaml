@@ -1,0 +1,27 @@
+profile: data-package
+name: inmobiliaria-bo-renapsi
+title: Padrón Público RENAPSI (Empresas Jurídicas y Agentes Vinculados)
+license: CC-BY-4.0
+resources:
+  - name: renapsi_empresas_parquet
+    path: https://raw.githubusercontent.com/andres-chirinos/inmobiliaria-bo/main/data/renapsi_empresas.parquet
+    format: parquet
+    mediatype: application/vnd.apache.parquet
+    schema: renapsi_empresas.schema.json
+  - name: renapsi_empresas_csv
+    path: https://raw.githubusercontent.com/andres-chirinos/inmobiliaria-bo/main/data/renapsi_empresas.csv
+    format: csv
+    mediatype: text/csv
+    encoding: utf-8
+    schema: renapsi_empresas.schema.json
+  - name: renapsi_agentes_vinculados_parquet
+    path: https://raw.githubusercontent.com/andres-chirinos/inmobiliaria-bo/main/data/renapsi_agentes_vinculados.parquet
+    format: parquet
+    mediatype: application/vnd.apache.parquet
+    schema: renapsi_agentes_vinculados.schema.json
+  - name: renapsi_agentes_vinculados_csv
+    path: https://raw.githubusercontent.com/andres-chirinos/inmobiliaria-bo/main/data/renapsi_agentes_vinculados.csv
+    format: csv
+    mediatype: text/csv
+    encoding: utf-8
+    schema: renapsi_agentes_vinculados.schema.json

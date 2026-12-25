@@ -1,0 +1,22 @@
+{
+  "schema_version": "0.3",
+  "concept_id": "datasets/renapsi_agentes_vinculados",
+  "resources": [
+    {
+      "id": "renapsi-agentes-vinculados-parquet-l0",
+      "access_kind": "tabular-descriptor",
+      "distribution_ref": "https://raw.githubusercontent.com/andres-chirinos/inmobiliaria-bo/main/data/renapsi_agentes_vinculados.parquet",
+      "contract_ref": "datasets/renapsi_agentes_vinculados.schema.json",
+      "connector_id": "duckdb-tabular",
+      "max_bytes_hint": 1048576
+    },
+    {
+      "id": "renapsi-agentes-vinculados-csv-l0",
+      "access_kind": "tabular-descriptor",
+      "distribution_ref": "https://raw.githubusercontent.com/andres-chirinos/inmobiliaria-bo/main/data/renapsi_agentes_vinculados.csv",
+      "contract_ref": "datasets/renapsi_agentes_vinculados.schema.json",
+      "connector_id": "duckdb-tabular",
+      "max_bytes_hint": 1048576
+    }
+  ]
+}

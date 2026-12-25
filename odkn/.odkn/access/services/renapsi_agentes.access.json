@@ -1,0 +1,24 @@
+{
+  "schema_version": "0.4",
+  "concept_id": "services/renapsi_agentes",
+  "resources": [
+    {
+      "id": "renapsi-agentes-api",
+      "access_kind": "data-service",
+      "endpoint_uri": "https://certificaciones-api.produccion.gob.bo/api/publico/renapsi/agentes",
+      "conforms_to": "openapi:3.1",
+      "resource_selector": "publico/renapsi/agentes",
+      "supported_formats": [
+        "application/json"
+      ],
+      "capabilities": [
+        "read",
+        "point-lookup"
+      ],
+      "contract_ref": "services/renapsi.openapi.yaml",
+      "max_features_hint": 1,
+      "read_only": true,
+      "connector_id": "renapsi-agentes"
+    }
+  ]
+}

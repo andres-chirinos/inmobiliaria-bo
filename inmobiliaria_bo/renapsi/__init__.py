@@ -1,0 +1,77 @@
+"""SDK de consulta RENAPSI (modo en vivo, offline y cobertura DuckDB)."""
+
+from __future__ import annotations
+
+from inmobiliaria_bo.renapsi.client import (
+    BASE_URL_ENV_VARS,
+    DEFAULT_BASE_URL,
+    RenapsiClient,
+    resolve_base_url,
+)
+from inmobiliaria_bo.renapsi.coverage import calcular_cobertura
+from inmobiliaria_bo.renapsi.models import (
+    AgenteConsulta,
+    AgenteEmpresaVinculo,
+    AgenteVinculado,
+    CoberturaResumen,
+    EmpresaDetalle,
+    EmpresaResumen,
+    EmpresasBusquedaResultado,
+    RenapsiApiError,
+    RenapsiDataNotFoundError,
+    RenapsiError,
+    RenapsiNotFoundError,
+    RenapsiPrivacyError,
+    RenapsiRateLimitError,
+    RenapsiValidationError,
+    TipoDocumento,
+    is_unipersonal,
+    mask_empresa_dict,
+    sanitize_secret,
+    validate_agente_params,
+    validate_empresa_uuid,
+    validate_filtro,
+    validate_pagination,
+)
+from inmobiliaria_bo.renapsi.offline import (
+    buscar_empresas_offline,
+    listar_agentes_vinculados_offline,
+    obtener_empresa_offline,
+    resolve_default_data_dir,
+    resolve_default_odkn_dir,
+)
+
+__all__ = [
+    "BASE_URL_ENV_VARS",
+    "DEFAULT_BASE_URL",
+    "AgenteConsulta",
+    "AgenteEmpresaVinculo",
+    "AgenteVinculado",
+    "CoberturaResumen",
+    "EmpresaDetalle",
+    "EmpresaResumen",
+    "EmpresasBusquedaResultado",
+    "RenapsiApiError",
+    "RenapsiClient",
+    "RenapsiDataNotFoundError",
+    "RenapsiError",
+    "RenapsiNotFoundError",
+    "RenapsiPrivacyError",
+    "RenapsiRateLimitError",
+    "RenapsiValidationError",
+    "TipoDocumento",
+    "buscar_empresas_offline",
+    "calcular_cobertura",
+    "is_unipersonal",
+    "listar_agentes_vinculados_offline",
+    "mask_empresa_dict",
+    "obtener_empresa_offline",
+    "resolve_base_url",
+    "resolve_default_data_dir",
+    "resolve_default_odkn_dir",
+    "sanitize_secret",
+    "validate_agente_params",
+    "validate_empresa_uuid",
+    "validate_filtro",
+    "validate_pagination",
+]

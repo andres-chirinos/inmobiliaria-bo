@@ -1,0 +1,697 @@
+{
+  "generated_at": "2026-12-24T23:54:10Z",
+  "snapshot_date": "2026-12-24",
+  "extraction": {
+    "api_total": 967,
+    "corporate_count": 96,
+    "unipersonal_excluded_count": 871,
+    "unipersonal_nit_length_histogram": {
+      "6": 1,
+      "7": 704,
+      "8": 81,
+      "9": 5,
+      "10": 75,
+      "11": 5
+    },
+    "unique_ids_match_total": true,
+    "complete_universe_verified": true,
+    "method": "wildcard",
+    "details_fetched": 96,
+    "details_failed": 0,
+    "agentes_vinculados_rows": 148
+  },
+  "privacy": {
+    "unipersonal_records_withheld": 871,
+    "pii_redacted_agency_emails": 2,
+    "pii_redacted_agency_phones": 1
+  },
+  "crosswalk": {
+    "total_listings": 26698,
+    "empty_agency_listings": 774,
+    "total_distinct_agencies": 1021,
+    "matched_1_to_1": 1,
+    "matched_n_to_1": 0,
+    "unmatched_1_to_0": 1020,
+    "ambiguous_collisions": 0,
+    "covered_listings_count": 11,
+    "covered_listings_pct": 0.0412
+  },
+  "fuzzy_candidates": [
+    {
+      "agency_code": "ag_7443a5cafcaf",
+      "agency_label_redacted": "CENTURY 21 Rita Quiroga",
+      "listing_count": 246,
+      "source": "c21",
+      "candidates": [
+        {
+          "nit": "180978020",
+          "razon_social": "RITA QUIROGA & ASOCIADOS BIENES Y RAICES S.R.L.",
+          "score": 0.97,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_afa6f103d462",
+      "agency_label_redacted": "CENTURY 21 Forza",
+      "listing_count": 209,
+      "source": "c21",
+      "candidates": [
+        {
+          "nit": "480788025",
+          "razon_social": "AGRO RAICES FORZA S.R.L.",
+          "score": 0.7,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_6f24fb963c49",
+      "agency_label_redacted": "Rosemary Pacheco Quiroga",
+      "listing_count": 97,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "180978020",
+          "razon_social": "RITA QUIROGA & ASOCIADOS BIENES Y RAICES S.R.L.",
+          "score": 0.7,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_7c2801ebf6e9",
+      "agency_label_redacted": "Carla Garbay FIRMA",
+      "listing_count": 94,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "321388025",
+          "razon_social": "FIRMA S.R.L PROPIEDADES",
+          "score": 0.85,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_699aa0346cea",
+      "agency_label_redacted": "CENTURY 21 Terra",
+      "listing_count": 82,
+      "source": "c21",
+      "candidates": [
+        {
+          "nit": "538679024",
+          "razon_social": "TERRA DIROMA S.R.L.",
+          "score": 0.7,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_6366c46b565a",
+      "agency_label_redacted": "Paola Claros - Asesora FIRMA PROPIEDADES",
+      "listing_count": 54,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "321388025",
+          "razon_social": "FIRMA S.R.L PROPIEDADES",
+          "score": 0.85,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_6d1d37db8f24",
+      "agency_label_redacted": "CENTURY 21 BluRealty",
+      "listing_count": 37,
+      "source": "c21",
+      "candidates": [
+        {
+          "nit": "410648021",
+          "razon_social": "BLUREALTY BOLIVIA S.R.L.",
+          "score": 0.85,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_cfbeb97476c9",
+      "agency_label_redacted": "Madelaine Méndez - Remax Emporio",
+      "listing_count": 37,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "358447024",
+          "razon_social": "EMPORIO S.R.L.",
+          "score": 0.85,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_f63e85f33185",
+      "agency_label_redacted": "CENTURY 21 Futuro",
+      "listing_count": 35,
+      "source": "c21",
+      "candidates": [
+        {
+          "nit": "306590020",
+          "razon_social": "TIERRA FUTURO S.R.L.",
+          "score": 0.85,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_4fa4467f70e8",
+      "agency_label_redacted": "Kevin Rojas Century 21",
+      "listing_count": 25,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "693844022",
+          "razon_social": "PAZ&ROJAS CAMACHO INVERSIONES Y NEGOCIOS S.R.L.",
+          "score": 0.7,
+          "reason": "distinctive_token_overlap"
+        },
+        {
+          "nit": "710790025",
+          "razon_social": "MENDOZA ROJAS INMOBILIARIA GROUP S.R.L.",
+          "score": 0.7,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_00eb8dd7b5d8",
+      "agency_label_redacted": "CENTURY 21 Lumière",
+      "listing_count": 22,
+      "source": "c21",
+      "candidates": [
+        {
+          "nit": "709445023",
+          "razon_social": "LUMIERE GROUP Sociedad de Responsabilidad Limitada",
+          "score": 0.85,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_e10be4c8e6bd",
+      "agency_label_redacted": "Nova Futuro Inmobiliaria",
+      "listing_count": 19,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "306590020",
+          "razon_social": "TIERRA FUTURO S.R.L.",
+          "score": 0.85,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_9f072154b62f",
+      "agency_label_redacted": "Aleida Vega - Firma",
+      "listing_count": 14,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "321388025",
+          "razon_social": "FIRMA S.R.L PROPIEDADES",
+          "score": 0.85,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_11026f987492",
+      "agency_label_redacted": "Eliana Hurtado - Century21 Rita Quiroga",
+      "listing_count": 12,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "180978020",
+          "razon_social": "RITA QUIROGA & ASOCIADOS BIENES Y RAICES S.R.L.",
+          "score": 0.97,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_81d240c7f927",
+      "agency_label_redacted": "TERRA INVERSIONES",
+      "listing_count": 12,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "538679024",
+          "razon_social": "TERRA DIROMA S.R.L.",
+          "score": 0.7,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_f0d88dda044e",
+      "agency_label_redacted": "Estefany Cuellar - Remax Futuro",
+      "listing_count": 9,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "306590020",
+          "razon_social": "TIERRA FUTURO S.R.L.",
+          "score": 0.85,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_62aa58012312",
+      "agency_label_redacted": "CENTURY21 RITA QUIROGA",
+      "listing_count": 7,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "180978020",
+          "razon_social": "RITA QUIROGA & ASOCIADOS BIENES Y RAICES S.R.L.",
+          "score": 0.97,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_2582130fb83d",
+      "agency_label_redacted": "Viviana Parada - Realty ONE Group GUEMBE",
+      "listing_count": 6,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "483869027",
+          "razon_social": "GUEMBE S.R.L.",
+          "score": 0.85,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_9f8840f078e7",
+      "agency_label_redacted": "Silvia Astorga-Firma Propiedades",
+      "listing_count": 5,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "321388025",
+          "razon_social": "FIRMA S.R.L PROPIEDADES",
+          "score": 0.85,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_aee7fb8104e1",
+      "agency_label_redacted": "Carolina Mendoza",
+      "listing_count": 5,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "710790025",
+          "razon_social": "MENDOZA ROJAS INMOBILIARIA GROUP S.R.L.",
+          "score": 0.7,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_e293d8e47aa5",
+      "agency_label_redacted": "CENTURY 21 Agro Forza",
+      "listing_count": 4,
+      "source": "c21",
+      "candidates": [
+        {
+          "nit": "480788025",
+          "razon_social": "AGRO RAICES FORZA S.R.L.",
+          "score": 0.97,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_fdd8f0d48392",
+      "agency_label_redacted": "Martinez Inversiones Inmobiliarias",
+      "listing_count": 4,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "189696021",
+          "razon_social": "ARCE INVERSIONES INMOBILIARIAS SRL",
+          "score": 0.9062,
+          "reason": "fuzzy_similarity"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_25888072e4ce",
+      "agency_label_redacted": "YALILA QUIROGA AGENTE INMOBILIARIO REMAX",
+      "listing_count": 4,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "180978020",
+          "razon_social": "RITA QUIROGA & ASOCIADOS BIENES Y RAICES S.R.L.",
+          "score": 0.7,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_56fc94d1f099",
+      "agency_label_redacted": "Karla Rivero",
+      "listing_count": 4,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "550070029",
+          "razon_social": "RIVERO AYALA INVERSIONES S.R.L.",
+          "score": 0.7,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_6f530d1debe5",
+      "agency_label_redacted": "Thiago Ayala Alves - Century21",
+      "listing_count": 4,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "550070029",
+          "razon_social": "RIVERO AYALA INVERSIONES S.R.L.",
+          "score": 0.7,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_1fca975e1556",
+      "agency_label_redacted": "Marcela Linares López - Century21 Rita Quiroga",
+      "listing_count": 3,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "180978020",
+          "razon_social": "RITA QUIROGA & ASOCIADOS BIENES Y RAICES S.R.L.",
+          "score": 0.97,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_805967599bfa",
+      "agency_label_redacted": "Susana Faldin - Century21 Rita Quiroga",
+      "listing_count": 3,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "180978020",
+          "razon_social": "RITA QUIROGA & ASOCIADOS BIENES Y RAICES S.R.L.",
+          "score": 0.97,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_6a0ed4d969ae",
+      "agency_label_redacted": "vergerresidencias .",
+      "listing_count": 3,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "308412023",
+          "razon_social": "RESIDENCIAS S.R.L.",
+          "score": 0.7857,
+          "reason": "substring_match"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_379637a01d80",
+      "agency_label_redacted": "Maria Quiroga",
+      "listing_count": 3,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "180978020",
+          "razon_social": "RITA QUIROGA & ASOCIADOS BIENES Y RAICES S.R.L.",
+          "score": 0.7,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_96a558ef3320",
+      "agency_label_redacted": "Griselda Amparó Quiroga - Asesora Inmobiliaria Alfa",
+      "listing_count": 3,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "180978020",
+          "razon_social": "RITA QUIROGA & ASOCIADOS BIENES Y RAICES S.R.L.",
+          "score": 0.7,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_c52047b55a73",
+      "agency_label_redacted": "Rita Núñez - UNO Corporación Inmobiliaria",
+      "listing_count": 3,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "180978020",
+          "razon_social": "RITA QUIROGA & ASOCIADOS BIENES Y RAICES S.R.L.",
+          "score": 0.7,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_e11a7d4e0363",
+      "agency_label_redacted": "SANTA RITA",
+      "listing_count": 3,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "180978020",
+          "razon_social": "RITA QUIROGA & ASOCIADOS BIENES Y RAICES S.R.L.",
+          "score": 0.7,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_e1ef5148c3ed",
+      "agency_label_redacted": "MIA TERRA Inversiones",
+      "listing_count": 3,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "538679024",
+          "razon_social": "TERRA DIROMA S.R.L.",
+          "score": 0.7,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_1da3677189a5",
+      "agency_label_redacted": "Century 21 Rita Quiroga",
+      "listing_count": 2,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "180978020",
+          "razon_social": "RITA QUIROGA & ASOCIADOS BIENES Y RAICES S.R.L.",
+          "score": 0.97,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_0e88bd189cbc",
+      "agency_label_redacted": "Red House Bolivia",
+      "listing_count": 2,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "496969024",
+          "razon_social": "REALHOUSE BOLIVIA S.R.L.",
+          "score": 0.9032,
+          "reason": "fuzzy_similarity"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_0372df72b1b8",
+      "agency_label_redacted": "Carla Paola Sattori - Century Forza",
+      "listing_count": 2,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "480788025",
+          "razon_social": "AGRO RAICES FORZA S.R.L.",
+          "score": 0.7,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_6f6e581af2d5",
+      "agency_label_redacted": "Patricia Ayala Agente century21 select.",
+      "listing_count": 2,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "550070029",
+          "razon_social": "RIVERO AYALA INVERSIONES S.R.L.",
+          "score": 0.7,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_cdd2ba48c5ac",
+      "agency_label_redacted": "Laritza Sosa Delgadillo",
+      "listing_count": 2,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "446747022",
+          "razon_social": "DELGADILLO GUMUCIO INVERSIONES SA",
+          "score": 0.7,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_cdfb28a63932",
+      "agency_label_redacted": "FIRMA PROPIEDADES",
+      "listing_count": 1,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "321388025",
+          "razon_social": "FIRMA S.R.L PROPIEDADES",
+          "score": 0.9143,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_053578558bdc",
+      "agency_label_redacted": "BIENES RAICES MORENO",
+      "listing_count": 1,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "422387020",
+          "razon_social": "BIENES RAICES AMBORO S.R.L.",
+          "score": 0.9,
+          "reason": "fuzzy_similarity"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_99681127a2ad",
+      "agency_label_redacted": "Amboro Asset Management",
+      "listing_count": 1,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "422387020",
+          "razon_social": "BIENES RAICES AMBORO S.R.L.",
+          "score": 0.85,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_cd2eef1c0eef",
+      "agency_label_redacted": "Edgar Arce Camacho",
+      "listing_count": 1,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "189696021",
+          "razon_social": "ARCE INVERSIONES INMOBILIARIAS SRL",
+          "score": 0.85,
+          "reason": "distinctive_token_overlap"
+        },
+        {
+          "nit": "693844022",
+          "razon_social": "PAZ&ROJAS CAMACHO INVERSIONES Y NEGOCIOS S.R.L.",
+          "score": 0.7,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_ec6516ceab7e",
+      "agency_label_redacted": "Hubert Musy Remax Emporio",
+      "listing_count": 1,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "358447024",
+          "razon_social": "EMPORIO S.R.L.",
+          "score": 0.85,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_037c6e14cf3c",
+      "agency_label_redacted": "Century 21 Terra",
+      "listing_count": 1,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "538679024",
+          "razon_social": "TERRA DIROMA S.R.L.",
+          "score": 0.7,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_744e8d70defe",
+      "agency_label_redacted": "Freddy Rivero",
+      "listing_count": 1,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "550070029",
+          "razon_social": "RIVERO AYALA INVERSIONES S.R.L.",
+          "score": 0.7,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_adddfc598d29",
+      "agency_label_redacted": "Terra nissi",
+      "listing_count": 1,
+      "source": "infocasas",
+      "candidates": [
+        {
+          "nit": "538679024",
+          "razon_social": "TERRA DIROMA S.R.L.",
+          "score": 0.7,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    }
+  ]
+}

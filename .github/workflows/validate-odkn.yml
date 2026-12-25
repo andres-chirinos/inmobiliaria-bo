@@ -25,13 +25,19 @@ jobs:
         with:
           python-version: "3.12"
           cache: "pip"
-          cache-dependency-path: requirements.txt
+          cache-dependency-path: |
+            requirements.txt
+            pyproject.toml
 
-      - name: Instalar dependencias, pytest y CLI ODKN
+      - name: Instalar dependencias, paquete, pytest y CLI ODKN
         run: |
-          pip install -r requirements.txt pytest
-          git clone --depth 1 https://github.com/andres-chirinos/odkn.git /tmp/odkn-ref
-          pip install -e /tmp/odkn-ref/usecases/odkn/python
+          pip install -r requirements.txt
+          pip install -e ".[dev,mcp]"
+          git init /tmp/odkn-ref
+          git -C /tmp/odkn-ref remote add origin https://github.com/andres-chirinos/odkn.git
+          git -C /tmp/odkn-ref fetch --depth=1 --no-tags origin 03e9f601a94bf77fa917ea3f260674589fae1bfa
+          git -C /tmp/odkn-ref checkout --detach FETCH_HEAD
+          pip install "odkn @ git+https://github.com/andres-chirinos/odkn.git@03e9f601a94bf77fa917ea3f260674589fae1bfa#subdirectory=usecases/odkn/python"
 
       - name: Ejecutar pruebas unitarias
         run: pytest -v
@@ -39,8 +45,11 @@ jobs:
       - name: Validar conformidad estricta OKF v0.3
         run: python3 /tmp/odkn-ref/skills/okf-generate/scripts/validate.py --strict odkn
 
-      - name: Validar conformidad estricta ODKN v0.3/v0.4
+      - name: Validar conformidad estricta ODKN v0.3/v0.4 y crosswalks
         run: |
-          OUT=$(odkn validate odkn --json)
+          OUT=$(odkn validate --check-crosswalk --strict --json odkn)
           echo "$OUT"
           test "$OUT" = "[]"
+
+      - name: Verificar índice de esquemas ODKN
+        run: odkn schema-index --check odkn

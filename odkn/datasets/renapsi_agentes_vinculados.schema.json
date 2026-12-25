@@ -1,0 +1,46 @@
+{
+  "$schema": "https://specs.frictionlessdata.io/schemas/table-schema.json",
+  "fields": [
+    {
+      "name": "empresa_id",
+      "type": "string",
+      "description": "Identificador UUID v4 de la empresa jurídica (clave foránea a renapsi_empresas.id)",
+      "constraints": { "required": true }
+    },
+    {
+      "name": "empresa_nit",
+      "type": "string",
+      "description": "NIT de la empresa jurídica vinculante (9 dígitos en el snapshot inicial)",
+      "constraints": { "required": true, "pattern": "^[0-9]+$" }
+    },
+    {
+      "name": "empresa_razon_social",
+      "type": "string",
+      "description": "Razón social de la empresa jurídica vinculante",
+      "constraints": { "required": true }
+    },
+    {
+      "name": "agente_nombre",
+      "type": "string",
+      "description": "Nombre completo público del agente vinculado (sin número de documento CI/CIE)",
+      "constraints": { "required": true }
+    },
+    {
+      "name": "vinculado_desde",
+      "type": "date",
+      "description": "Fecha ISO YYYY-MM-DD desde la cual el agente está vinculado a la empresa"
+    },
+    {
+      "name": "snapshot_date",
+      "type": "date",
+      "description": "Fecha UTC del corte de extracción (YYYY-MM-DD)",
+      "constraints": { "required": true }
+    },
+    {
+      "name": "scraped_at",
+      "type": "datetime",
+      "description": "Marca temporal UTC RFC 3339 de extracción",
+      "constraints": { "required": true }
+    }
+  ]
+}

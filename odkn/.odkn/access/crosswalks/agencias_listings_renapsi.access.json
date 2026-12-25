@@ -1,0 +1,14 @@
+{
+  "schema_version": "0.3",
+  "concept_id": "crosswalks/agencias_listings_renapsi",
+  "resources": [
+    {
+      "id": "agencias-listings-renapsi-csv-l0",
+      "access_kind": "tabular-descriptor",
+      "distribution_ref": "crosswalks/agencias_listings_renapsi.csv",
+      "contract_ref": "crosswalks/agencias_listings_renapsi.schema.json",
+      "connector_id": "duckdb-tabular",
+      "max_bytes_hint": 153298
+    }
+  ]
+}
