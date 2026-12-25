@@ -57,19 +57,21 @@ def normalize_iso_date(value: Any) -> str:
     return match.group(1) if match else ""
 
 
-def is_unipersonal(value: Any) -> bool:
+def is_unipersonal(value: Any, *, strict_bool: bool = False) -> bool:
     """Determina fail-closed si un registro corresponde a empresa unipersonal.
 
-    Solo ``False`` booleano (o cadenas explícitas ``"false"``/``"0"`` en CSV)
-    se considera persona jurídica pública. Valores nulos o inesperados se
-    tratan como unipersonales para impedir fugas accidentales de PII.
+    - Con ``strict_bool=True`` (JSON en vivo): solo ``value is False`` se
+      considera persona jurídica pública.
+    - Por defecto (lectura offline CSV/Parquet): solo ``False`` booleano o
+      cadenas explícitas ``"false"``/``"0"``. Valores nulos o inesperados se
+      tratan como unipersonales para impedir fugas accidentales de PII.
     """
     if value is False:
         return False
+    if strict_bool:
+        return True
     if value is True:
         return True
-    if isinstance(value, int):
-        return value != 0
     if isinstance(value, str):
         norm = value.strip().lower()
         if norm in {"false", "0"}:
@@ -84,6 +86,7 @@ def mask_empresa_dict(
     include_unipersonal: bool = False,
     *,
     for_detail: bool = False,
+    strict_bool: bool = False,
 ) -> dict[str, Any] | None:
     """Aplica la política fail-closed de ocultamiento para registros unipersonales.
 
@@ -93,7 +96,7 @@ def mask_empresa_dict(
       ``razon_social`` por ``"[unipersonal withheld]"`` y limpia ``agentes``.
     """
     out = dict(row)
-    uni = is_unipersonal(out.get("unipersonal", True))
+    uni = is_unipersonal(out.get("unipersonal", True), strict_bool=strict_bool)
     if uni and not include_unipersonal:
         if not for_detail:
             return None
@@ -110,18 +113,29 @@ def mask_empresa_dict(
 
 
 def sanitize_secret(text: str, secret: str | None) -> str:
-    """Reemplaza cualquier aparición literal o codificada URL de un documento."""
+    """Reemplaza cualquier aparición literal, numérica o URL-codificada de un documento."""
     cleaned = str(text)
     if not secret:
         return cleaned
     variants: set[str] = set()
     raw = str(secret)
     stripped = raw.strip()
-    for base in (raw, stripped, stripped.upper(), stripped.lower()):
+    bases: set[str] = {raw, stripped, stripped.upper(), stripped.lower()}
+    digits_only = re.sub(r"\D", "", stripped)
+    if len(digits_only) >= 4:
+        bases.add(digits_only)
+    for run in re.findall(r"\d+", stripped):
+        if len(run) >= 4:
+            bases.add(run)
+    for base in bases:
         if len(base) >= 3:
             variants.add(base)
-            variants.add(urllib.parse.quote(base, safe=""))
-            variants.add(urllib.parse.quote_plus(base))
+            quoted = urllib.parse.quote(base, safe="")
+            quoted_plus = urllib.parse.quote_plus(base)
+            variants.add(quoted)
+            variants.add(quoted.lower())
+            variants.add(quoted_plus)
+            variants.add(quoted_plus.lower())
     for token in sorted(variants, key=len, reverse=True):
         if token in cleaned:
             cleaned = cleaned.replace(token, "[redacted]")
@@ -158,7 +172,7 @@ def validate_empresa_uuid(empresa_id: str) -> str:
     if not isinstance(empresa_id, str):
         raise RenapsiValidationError("El identificador de empresa debe ser un UUID válido.")
     cleaned = empresa_id.strip()
-    if not _UUID_HYPHEN_RE.match(cleaned):
+    if not _UUID_HYPHEN_RE.fullmatch(cleaned):
         raise RenapsiValidationError(
             "El identificador de empresa debe ser un UUID válido (no se acepta NIT)."
         )

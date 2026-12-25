@@ -8,6 +8,7 @@ Replica exactamente la lógica de ``odkn/computations/cobertura_renapsi_mercado.
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -19,9 +20,67 @@ from inmobiliaria_bo.renapsi.offline import (
     resolve_default_odkn_dir,
 )
 
+_AGENCY_NORM_SQL = """
+    NULLIF(
+        TRIM(
+            REGEXP_REPLACE(
+                REGEXP_REPLACE(COALESCE(agency_name, ''), '(?s)' || CHR(60) || '!--.*?--' || CHR(62), '', 'g'),
+                '[\\x{200b}\\x{200c}\\x{200d}\\x{feff}\\x{202a}-\\x{202e}\\x{2066}-\\x{2069}\\x{e0000}-\\x{e007f}]',
+                '',
+                'g'
+            ),
+            ' ' || CHR(9) || CHR(10) || CHR(13)
+        ),
+        ''
+    )
+"""
+
 
 def _sql_literal(path: Path) -> str:
     return "'" + str(path.resolve()).replace("'", "''") + "'"
+
+
+def _resolve_tabular_source(
+    con: duckdb.DuckDBPyConnection,
+    pq_path: Path,
+    csv_path: Path,
+    *,
+    is_empresas: bool = False,
+) -> tuple[str, set[str], str]:
+    if pq_path.exists():
+        expr = f"read_parquet({_sql_literal(pq_path)})"
+        try:
+            cols_info = con.execute(f"DESCRIBE SELECT * FROM {expr}").fetchall()
+            cols = {str(row[0]) for row in cols_info}
+            return expr, cols, "e.unipersonal = false" if is_empresas else ""
+        except duckdb.Error as exc:
+            if csv_path.exists():
+                print(
+                    f"Advertencia: no se pudo leer {pq_path.name} ({type(exc).__name__}); "
+                    f"usando respaldo {csv_path.name}.",
+                    file=sys.stderr,
+                )
+            else:
+                raise RenapsiDataNotFoundError(
+                    f"No se pudo leer {pq_path} y no existe respaldo CSV."
+                ) from None
+    if csv_path.exists():
+        expr = f"read_csv({_sql_literal(csv_path)}, header=true, all_varchar=true)"
+        try:
+            cols_info = con.execute(f"DESCRIBE SELECT * FROM {expr}").fetchall()
+            cols = {str(row[0]) for row in cols_info}
+        except duckdb.Error as exc:
+            raise RenapsiDataNotFoundError(
+                f"No se pudo leer {csv_path} ({type(exc).__name__})."
+            ) from None
+        return (
+            expr,
+            cols,
+            "LOWER(TRIM(COALESCE(e.unipersonal, 'true'))) IN ('false', '0')" if is_empresas else "",
+        )
+    raise RenapsiDataNotFoundError(
+        f"Faltan archivos requeridos para calcular cobertura RENAPSI: {pq_path}"
+    )
 
 
 def calcular_cobertura(
@@ -34,15 +93,16 @@ def calcular_cobertura(
     resolved_odkn = resolve_default_odkn_dir(odkn_dir)
 
     listings_pq = resolved_data / "listings.parquet"
-    agencias_csv = resolved_odkn / "classifications" / "agencias_listings.csv"
+    listings_csv = resolved_data / "listings.csv"
     crosswalk_csv = resolved_odkn / "crosswalks" / "agencias_listings_renapsi.csv"
     empresas_pq = resolved_data / "renapsi_empresas.parquet"
     empresas_csv = resolved_data / "renapsi_empresas.csv"
 
     missing: list[Path] = []
-    for req in (listings_pq, agencias_csv, crosswalk_csv):
-        if not req.exists():
-            missing.append(req)
+    if not listings_pq.exists() and not listings_csv.exists():
+        missing.append(listings_pq)
+    if not crosswalk_csv.exists():
+        missing.append(crosswalk_csv)
     if not empresas_pq.exists() and not empresas_csv.exists():
         missing.append(empresas_pq)
     if missing:
@@ -51,30 +111,32 @@ def calcular_cobertura(
             f"Faltan archivos requeridos para calcular cobertura RENAPSI: {names}"
         )
 
-    if empresas_pq.exists():
-        empresas_expr = f"read_parquet({_sql_literal(empresas_pq)})"
-        empresas_filter = "e.unipersonal = false"
-    else:
-        empresas_expr = f"read_csv({_sql_literal(empresas_csv)}, header=true, all_varchar=true)"
-        empresas_filter = "LOWER(COALESCE(e.unipersonal, 'true')) = 'false'"
-
     con = duckdb.connect(database=":memory:")
     try:
-        cols_info = con.execute(
-            f"DESCRIBE SELECT * FROM read_parquet({_sql_literal(listings_pq)})"
-        ).fetchall()
-        available_cols = {str(row[0]) for row in cols_info}
+        listings_expr, available_cols, _ = _resolve_tabular_source(
+            con, listings_pq, listings_csv, is_empresas=False
+        )
+        empresas_expr, _, empresas_filter = _resolve_tabular_source(
+            con, empresas_pq, empresas_csv, is_empresas=True
+        )
 
         base_cte = f"""
-            WITH listings_base AS (
+            WITH listings_norm AS (
                 SELECT
                     source,
                     {"department," if "department" in available_cols else "'' AS department,"}
+                    {_AGENCY_NORM_SQL} AS norm_agency
+                FROM {listings_expr}
+            ),
+            listings_base AS (
+                SELECT
+                    source,
+                    department,
                     CASE
-                        WHEN NULLIF(TRIM(COALESCE(agency_name, '')), '') IS NULL THEN NULL
-                        ELSE 'ag_' || SUBSTR(LOWER(SHA256(TRIM(agency_name))), 1, 12)
+                        WHEN norm_agency IS NULL THEN NULL
+                        ELSE 'ag_' || SUBSTR(LOWER(SHA256(norm_agency)), 1, 12)
                     END AS agency_code
-                FROM read_parquet({_sql_literal(listings_pq)})
+                FROM listings_norm
             ),
             joined AS (
                 SELECT
@@ -87,8 +149,6 @@ def calcular_cobertura(
                         ELSE 'no_registrada_1_0'
                     END AS match_status
                 FROM listings_base l
-                LEFT JOIN read_csv({_sql_literal(agencias_csv)}, header=true, all_varchar=true) a
-                    ON l.agency_code = a.code
                 LEFT JOIN read_csv({_sql_literal(crosswalk_csv)}, header=true, all_varchar=true) c
                     ON l.agency_code = c.source_code
                 LEFT JOIN {empresas_expr} e

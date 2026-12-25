@@ -19,6 +19,7 @@ Características de contrato y seguridad:
 
 from __future__ import annotations
 
+import ipaddress
 import logging
 import os
 import random
@@ -31,7 +32,11 @@ from typing import Any, Self
 
 import httpx
 
-from extractors.renapsi import RouteRateLimiter, parse_retry_after
+from extractors.renapsi import (
+    MAX_RETRY_WAIT_SECONDS,
+    RouteRateLimiter,
+    parse_retry_after,
+)
 from inmobiliaria_bo.renapsi.models import (
     AgenteConsulta,
     AgenteEmpresaVinculo,
@@ -74,12 +79,14 @@ _HTTP_LOGGERS = (
     "httpcore",
     "httpcore.connection",
     "httpcore.http11",
+    "httpcore.http2",
     "httpcore.proxy",
+    "httpcore.socks",
 )
 
 
 def resolve_base_url(base_url: str | None = None) -> str:
-    """Resuelve la URL base según precedencia explícita, entorno y defecto."""
+    """Resuelve y valida la URL base (HTTPS obligatorio salvo hosts loopback)."""
     candidate = base_url
     if not candidate:
         for env_name in BASE_URL_ENV_VARS:
@@ -89,9 +96,35 @@ def resolve_base_url(base_url: str | None = None) -> str:
                 break
     resolved = (candidate or DEFAULT_BASE_URL).strip().rstrip("/")
     parsed = urllib.parse.urlparse(resolved)
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc or not parsed.hostname:
         raise RenapsiValidationError(
-            "La URL base de RENAPSI debe usar esquema http o https y un host válido."
+            "La URL base de RENAPSI debe usar esquema https (o http en loopback) y un host válido."
+        )
+    if parsed.username is not None or parsed.password is not None:
+        raise RenapsiValidationError(
+            "La URL base de RENAPSI no puede incluir credenciales en la URL (userinfo)."
+        )
+    if parsed.query or parsed.fragment or "?" in resolved or "#" in resolved:
+        raise RenapsiValidationError(
+            "La URL base de RENAPSI no puede incluir query strings (?...) ni fragmentos (#...)."
+        )
+    host = parsed.hostname.lower().rstrip(".")
+    if host == "169.254.169.254" or host.startswith("169.254."):
+        raise RenapsiValidationError(
+            "La URL base de RENAPSI no puede apuntar a direcciones link-local/metadata."
+        )
+    try:
+        ip_addr = ipaddress.ip_address(host)
+    except ValueError:
+        ip_addr = None
+    if ip_addr is not None and ip_addr.is_link_local:
+        raise RenapsiValidationError(
+            "La URL base de RENAPSI no puede apuntar a direcciones link-local/metadata."
+        )
+    is_loopback = host == "localhost" or (ip_addr is not None and ip_addr.is_loopback)
+    if parsed.scheme == "http" and not is_loopback:
+        raise RenapsiValidationError(
+            "La URL base de RENAPSI debe usar HTTPS salvo para hosts loopback (127.0.0.1, localhost, ::1)."
         )
     return resolved
 
@@ -159,6 +192,7 @@ class RenapsiClient:
         max_retries: int = DEFAULT_MAX_RETRIES,
         max_retry_wait: float = DEFAULT_MAX_RETRY_WAIT,
         http_client: httpx.Client | None = None,
+        limiter: RouteRateLimiter | None = None,
         clock_fn: Callable[[], float] = time.monotonic,
         sleep_fn: Callable[[float], None] = time.sleep,
         jitter_fn: Callable[[float], float] | None = None,
@@ -177,7 +211,7 @@ class RenapsiClient:
                 "User-Agent": USER_AGENT,
             },
         )
-        self.limiter = RouteRateLimiter(
+        self.limiter = limiter or RouteRateLimiter(
             default_delay=delay,
             clock_fn=clock_fn,
             sleep_fn=sleep_fn,
@@ -209,14 +243,17 @@ class RenapsiClient:
 
         for attempt in range(self.max_retries + 1):
             self.limiter.wait(route_key)
+            err_name: str | None = None
             try:
                 with _suppress_http_url_logs():
                     resp = self._client.get(url, params=params, timeout=self.timeout)
             except httpx.HTTPError as exc:
                 err_name = type(exc).__name__
+
+            if err_name is not None:
                 if attempt >= self.max_retries:
                     msg = f"Error de red en {route_key} tras {attempt + 1} intentos ({err_name})."
-                    raise RenapsiApiError(sanitize_secret(msg, secret)) from None
+                    raise RenapsiApiError(sanitize_secret(msg, secret))
                 backoff = min(self.max_retry_wait, 1.0 * (2.0**attempt)) + self._jitter_fn(
                     float(2.0**attempt)
                 )
@@ -228,11 +265,12 @@ class RenapsiClient:
                 retry_after = parse_retry_after(
                     resp.headers.get("Retry-After"), default_seconds=60.0
                 )
+                display_wait = round(min(MAX_RETRY_WAIT_SECONDS, max(0.0, retry_after)))
                 if attempt >= self.max_retries or retry_after > self.max_retry_wait:
                     raise RenapsiRateLimitError(
                         f"HTTP 429 en {route_key}: límite de tasa excedido "
-                        f"(Retry-After={round(retry_after)}s)."
-                    ) from None
+                        f"(Retry-After={display_wait}s)."
+                    )
                 self.limiter.record_429(route_key, retry_after)
                 continue
 
@@ -242,7 +280,7 @@ class RenapsiClient:
                 if attempt >= self.max_retries:
                     raise RenapsiApiError(
                         f"HTTP {status} persistente en {route_key} tras {attempt + 1} intentos."
-                    ) from None
+                    )
                 backoff = min(self.max_retry_wait, 1.0 * (2.0**attempt)) + self._jitter_fn(
                     float(2.0**attempt)
                 )
@@ -254,18 +292,20 @@ class RenapsiClient:
 
             if status == 400:
                 raw_msg = _extract_error_message(resp, f"Solicitud inválida (HTTP 400) en {route_key}.")
-                raise RenapsiValidationError(sanitize_secret(raw_msg, secret)) from None
+                raise RenapsiValidationError(sanitize_secret(raw_msg, secret))
 
             if status < 200 or status >= 300:
                 raw_msg = _extract_error_message(resp, f"Respuesta HTTP {status} inesperada en {route_key}.")
-                raise RenapsiApiError(sanitize_secret(raw_msg, secret)) from None
+                raise RenapsiApiError(sanitize_secret(raw_msg, secret))
 
+            json_failed = False
+            payload: Any = None
             try:
                 payload = resp.json()
             except ValueError:
-                raise RenapsiApiError(
-                    f"Respuesta JSON inválida en {route_key}."
-                ) from None
+                json_failed = True
+            if json_failed:
+                raise RenapsiApiError(f"Respuesta JSON inválida en {route_key}.")
 
             return status, payload, resp
 
@@ -311,6 +351,7 @@ class RenapsiClient:
                 raw_item,
                 include_unipersonal=include_unipersonal,
                 for_detail=False,
+                strict_bool=True,
             )
             if masked is None:
                 withheld += 1
@@ -358,14 +399,22 @@ class RenapsiClient:
         if not isinstance(datos, dict):
             raise RenapsiApiError("Respuesta malformada en /empresas/{id}: 'datos' debe ser un objeto.")
 
-        uni = is_unipersonal(datos.get("unipersonal", True))
+        uni = is_unipersonal(datos.get("unipersonal", True), strict_bool=True)
         if uni and not include_unipersonal:
             if not mask_unipersonal:
                 raise RenapsiPrivacyError(
                     "Registro unipersonal restringido por política de privacidad. "
                     "Use --include-unipersonal para acceso explícito."
                 )
-            masked = mask_empresa_dict(datos, include_unipersonal=False, for_detail=True) or {}
+            masked = (
+                mask_empresa_dict(
+                    datos,
+                    include_unipersonal=False,
+                    for_detail=True,
+                    strict_bool=True,
+                )
+                or {}
+            )
             return EmpresaDetalle(
                 id=valid_id,
                 nit=str(masked.get("nit") or "[redacted]"),
@@ -410,8 +459,8 @@ class RenapsiClient:
     ) -> AgenteConsulta:
         """Consulta puntual en vivo de agente por documento exacto (CI/CIE).
 
-        Cero caché en disco, cero logs y sanitización estricta de errores para
-        que ``nro_documento`` jamás se filtre fuera de la petición HTTPS.
+        Cero caché en disco, cero logs y sanitización estricta de errores sin
+        encadenamiento ni ``__context__`` residual.
         """
         tipo_doc, nro_clean = validate_agente_params(tipo_documento, nro_documento)
         route_key = "/publico/renapsi/agentes"
@@ -428,17 +477,21 @@ class RenapsiClient:
         if status == 404:
             raise RenapsiNotFoundError(
                 "No se encontró un agente inmobiliario registrado en RENAPSI con ese documento."
-            ) from None
+            )
 
+        env_error: str | None = None
+        datos: Any = None
         try:
             datos = _validate_envelope(payload, route_key)
         except RenapsiApiError as exc:
-            raise RenapsiApiError(sanitize_secret(str(exc), nro_clean)) from None
+            env_error = sanitize_secret(str(exc), nro_clean)
+        if env_error is not None:
+            raise RenapsiApiError(env_error)
 
         if not isinstance(datos, dict):
             raise RenapsiApiError(
                 "Respuesta malformada en /agentes: 'datos' debe ser un objeto."
-            ) from None
+            )
 
         empresas_raw = datos.get("empresas")
         if empresas_raw is None:
@@ -446,7 +499,7 @@ class RenapsiClient:
         if not isinstance(empresas_raw, list):
             raise RenapsiApiError(
                 "Respuesta malformada en /agentes: 'empresas' debe ser una lista."
-            ) from None
+            )
 
         empresas: list[AgenteEmpresaVinculo] = []
         for emp in empresas_raw:

@@ -18,10 +18,12 @@ Política de seguridad y privacidad:
 
 from __future__ import annotations
 
+import collections
 import json
 import logging
 import os
 import sys
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +32,7 @@ from mcp import types
 from mcp.server import Server
 from mcp.server.stdio import stdio_server
 
+from extractors.renapsi import RouteRateLimiter
 from inmobiliaria_bo import __version__
 from inmobiliaria_bo.renapsi.client import RenapsiClient
 from inmobiliaria_bo.renapsi.coverage import calcular_cobertura
@@ -226,6 +229,60 @@ def _build_tools(*, allow_personal_data: bool) -> list[types.Tool]:
     return tools
 
 
+_TOOL_ALLOWED_ARGS: dict[str, tuple[set[str], set[str]]] = {
+    TOOL_BUSCAR_EMPRESAS: ({"filtro", "limite", "pagina", "offline"}, {"offline"}),
+    TOOL_OBTENER_EMPRESA: ({"empresa_id", "offline"}, {"offline"}),
+    TOOL_LISTAR_AGENTES: ({"filtro", "empresa_id", "nit", "limite"}, set()),
+    TOOL_COBERTURA: (set(), set()),
+    TOOL_CONSULTAR_AGENTE_CI: ({"tipo_documento", "nro_documento"}, set()),
+}
+
+
+class _ThreadSafeRateLimiter(RouteRateLimiter):
+    """Envoltorio thread-safe de ``RouteRateLimiter`` compartido entre llamadas MCP."""
+
+    def __init__(self, default_delay: float = 0.0) -> None:
+        super().__init__(default_delay=default_delay)
+        self._lock = threading.Lock()
+
+    def wait(self, route: str) -> None:
+        while True:
+            with self._lock:
+                state = self._state(route)
+                now = self.clock_fn()
+                remaining_wait = state.next_allowed_at - now
+                if remaining_wait <= 0:
+                    return
+            self.sleep_fn(remaining_wait)
+
+    def record_response(self, route: str, headers: Any) -> None:
+        with self._lock:
+            super().record_response(route, headers)
+
+    def record_429(self, route: str, retry_after_s: float) -> float:
+        with self._lock:
+            return super().record_429(route, retry_after_s)
+
+
+def _validate_tool_args(name: str, raw_args: Any) -> tuple[dict[str, Any], str | None]:
+    if raw_args is None:
+        return {}, None
+    if not isinstance(raw_args, dict):
+        return {}, "Los argumentos de la herramienta deben ser un objeto JSON."
+    args = dict(raw_args)
+    spec = _TOOL_ALLOWED_ARGS.get(name)
+    if spec is None:
+        return args, None
+    allowed_keys, bool_keys = spec
+    extra = sorted(set(args) - allowed_keys)
+    if extra:
+        return args, f"Argumentos no permitidos para '{name}': {', '.join(extra)}."
+    for key in bool_keys:
+        if key in args and not isinstance(args[key], bool):
+            return args, f"El argumento '{key}' debe ser booleano (true/false)."
+    return args, None
+
+
 def create_mcp_server(
     *,
     allow_personal_data: bool = False,
@@ -238,12 +295,53 @@ def create_mcp_server(
     logger = _configure_stderr_logging()
     effective_personal = is_personal_data_allowed(allow_personal_data)
     tools = _build_tools(allow_personal_data=effective_personal)
+    shared_limiter = _ThreadSafeRateLimiter(default_delay=0.0)
+    http_lock = threading.Lock()
     logger.info(
         "RENAPSI MCP server initialized (tools=%d, allow_personal_data=%s, offline=%s)",
         len(tools),
         effective_personal,
         offline,
     )
+
+    def _call_buscar_empresas(filtro: Any, limite: Any, pagina: Any, use_offline: bool) -> dict[str, Any]:
+        if use_offline:
+            res = buscar_empresas_offline(
+                filtro,
+                limite=limite,
+                pagina=pagina,
+                data_dir=data_dir,
+                include_unipersonal=effective_personal,
+            )
+        else:
+            with http_lock, RenapsiClient(base_url=base_url, limiter=shared_limiter) as client:
+                res = client.buscar_empresas(
+                    filtro,
+                    limite=limite,
+                    pagina=pagina,
+                    include_unipersonal=effective_personal,
+                )
+        return res.to_dict()
+
+    def _call_obtener_empresa(empresa_id: Any, use_offline: bool) -> dict[str, Any]:
+        if use_offline:
+            detail = obtener_empresa_offline(
+                empresa_id,
+                data_dir=data_dir,
+                include_unipersonal=effective_personal,
+            )
+        else:
+            with http_lock, RenapsiClient(base_url=base_url, limiter=shared_limiter) as client:
+                detail = client.obtener_empresa(
+                    empresa_id,
+                    include_unipersonal=effective_personal,
+                )
+        return detail.to_dict()
+
+    def _call_consultar_agente(tipo_documento: Any, nro_documento: Any) -> dict[str, Any]:
+        with http_lock, RenapsiClient(base_url=base_url, limiter=shared_limiter) as client:
+            agent = client.consultar_agente(tipo_documento, nro_documento)
+        return agent.to_dict()
 
     async def on_list_tools(
         ctx: Any, params: types.PaginatedRequestParams | None
@@ -254,10 +352,14 @@ def create_mcp_server(
         ctx: Any, params: types.CallToolRequestParams
     ) -> types.CallToolResult:
         name = params.name
-        args = dict(params.arguments or {})
         raw_secret = (
-            str(args["nro_documento"])
-            if name == TOOL_CONSULTAR_AGENTE_CI and "nro_documento" in args and args["nro_documento"] is not None
+            str(params.arguments["nro_documento"])
+            if (
+                name == TOOL_CONSULTAR_AGENTE_CI
+                and isinstance(params.arguments, dict)
+                and "nro_documento" in params.arguments
+                and params.arguments["nro_documento"] is not None
+            )
             else None
         )
 
@@ -269,59 +371,45 @@ def create_mcp_server(
                 f"(fail-closed). Habilítela con --allow-personal-data o {PERSONAL_DATA_ENV}=1."
             )
 
+        args, arg_error = _validate_tool_args(name, params.arguments)
+        if arg_error is not None:
+            return _error_result(arg_error, secret=raw_secret)
+
         try:
             if name == TOOL_BUSCAR_EMPRESAS:
                 filtro = args.get("filtro")
                 limite = args.get("limite", 20)
                 pagina = args.get("pagina", 1)
-                use_offline = offline or bool(args.get("offline", False))
-                if use_offline:
-                    res = buscar_empresas_offline(
-                        filtro,
-                        limite=limite,
-                        pagina=pagina,
-                        data_dir=data_dir,
-                        include_unipersonal=effective_personal,
-                    )
-                else:
-                    with RenapsiClient(base_url=base_url) as client:
-                        res = client.buscar_empresas(
-                            filtro,
-                            limite=limite,
-                            pagina=pagina,
-                            include_unipersonal=effective_personal,
-                        )
-                return _json_result(res.to_dict())
+                use_offline = offline or args.get("offline", False)
+                payload = await anyio.to_thread.run_sync(
+                    _call_buscar_empresas, filtro, limite, pagina, use_offline
+                )
+                return _json_result(payload)
 
             if name == TOOL_OBTENER_EMPRESA:
                 empresa_id = args.get("empresa_id")
-                use_offline = offline or bool(args.get("offline", False))
-                if use_offline:
-                    detail = obtener_empresa_offline(
-                        empresa_id,
-                        data_dir=data_dir,
-                        include_unipersonal=effective_personal,
-                    )
-                else:
-                    with RenapsiClient(base_url=base_url) as client:
-                        detail = client.obtener_empresa(
-                            empresa_id,
-                            include_unipersonal=effective_personal,
-                        )
-                return _json_result(detail.to_dict())
+                use_offline = offline or args.get("offline", False)
+                payload = await anyio.to_thread.run_sync(
+                    _call_obtener_empresa, empresa_id, use_offline
+                )
+                return _json_result(payload)
 
             if name == TOOL_LISTAR_AGENTES:
-                payload = listar_agentes_vinculados_offline(
-                    filtro=args.get("filtro"),
-                    empresa_id=args.get("empresa_id"),
-                    nit=args.get("nit"),
-                    limite=args.get("limite", 50),
-                    data_dir=data_dir,
+                payload = await anyio.to_thread.run_sync(
+                    lambda: listar_agentes_vinculados_offline(
+                        filtro=args.get("filtro"),
+                        empresa_id=args.get("empresa_id"),
+                        nit=args.get("nit"),
+                        limite=args.get("limite", 50),
+                        data_dir=data_dir,
+                    )
                 )
                 return _json_result(payload)
 
             if name == TOOL_COBERTURA:
-                payload = calcular_cobertura(data_dir=data_dir, odkn_dir=odkn_dir)
+                payload = await anyio.to_thread.run_sync(
+                    lambda: calcular_cobertura(data_dir=data_dir, odkn_dir=odkn_dir)
+                )
                 return _json_result(payload)
 
             if name == TOOL_CONSULTAR_AGENTE_CI:
@@ -330,12 +418,12 @@ def create_mcp_server(
                         "La consulta de agentes por CI/CIE requiere modo en vivo (deshabilitada en --offline).",
                         secret=raw_secret,
                     )
-                with RenapsiClient(base_url=base_url) as client:
-                    agent = client.consultar_agente(
-                        args.get("tipo_documento", ""),
-                        args.get("nro_documento", ""),
-                    )
-                return _json_result(agent.to_dict())
+                payload = await anyio.to_thread.run_sync(
+                    _call_consultar_agente,
+                    args.get("tipo_documento", ""),
+                    args.get("nro_documento", ""),
+                )
+                return _json_result(payload)
 
             return _error_result(f"Herramienta MCP desconocida: {name}", secret=raw_secret)
 
@@ -370,19 +458,23 @@ async def _serve_stdio(server: Server) -> None:
         inner_read_w, inner_read_r = anyio.create_memory_object_stream[Any](64)
         inner_write_w, inner_write_r = anyio.create_memory_object_stream[Any](64)
 
-        pending_ids: set[str | int] = set()
+        pending_ids: collections.Counter[str | int] = collections.Counter()
         drained = anyio.Event()
         drained.set()
+
+        def _unwrap_msg(item: Any) -> Any:
+            msg = getattr(item, "message", None)
+            return getattr(msg, "root", msg)
 
         async def _pump_read() -> None:
             nonlocal drained
             async with inner_read_w:
                 async for item in read_stream:
-                    root = getattr(getattr(item, "message", None), "root", None)
+                    root = _unwrap_msg(item)
                     if isinstance(root, types.JSONRPCRequest):
                         if not pending_ids:
                             drained = anyio.Event()
-                        pending_ids.add(root.id)
+                        pending_ids[root.id] += 1
                     await inner_read_w.send(item)
                 if pending_ids:
                     with anyio.move_on_after(60):
@@ -392,16 +484,22 @@ async def _serve_stdio(server: Server) -> None:
             async with write_stream:
                 async for item in inner_write_r:
                     await write_stream.send(item)
-                    root = getattr(getattr(item, "message", None), "root", None)
+                    root = _unwrap_msg(item)
                     if isinstance(root, (types.JSONRPCResponse, types.JSONRPCError)):
-                        pending_ids.discard(root.id)
+                        if pending_ids.get(root.id, 0) > 0:
+                            pending_ids[root.id] -= 1
+                            if pending_ids[root.id] == 0:
+                                del pending_ids[root.id]
                         if not pending_ids:
                             drained.set()
 
         async with anyio.create_task_group() as tg:
             tg.start_soon(_pump_read)
             tg.start_soon(_pump_write)
-            await server.run(inner_read_r, inner_write_w, init_options)
+            try:
+                await server.run(inner_read_r, inner_write_w, init_options)
+            finally:
+                await inner_write_w.aclose()
 
 
 def run_mcp_server(

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import csv
+import sys
 from pathlib import Path
 from typing import Any
 
+import pyarrow as pa
 import pyarrow.parquet as pq
 
 from inmobiliaria_bo.renapsi.models import (
@@ -75,23 +77,35 @@ def _read_table_rows(data_dir: Path, stem: str) -> list[dict[str, str]]:
     csv_path = data_dir / f"{stem}.csv"
 
     if pq_path.exists():
-        table = pq.read_table(pq_path)
-        cols = table.column_names
-        pydict = table.to_pydict()
-        num_rows = table.num_rows
-        rows: list[dict[str, str]] = []
-        for idx in range(num_rows):
-            row: dict[str, str] = {}
-            for col in cols:
-                val = pydict[col][idx]
-                if val is None:
-                    row[col] = ""
-                elif isinstance(val, bool):
-                    row[col] = "true" if val else "false"
-                else:
-                    row[col] = str(val)
-            rows.append(row)
-        return rows
+        try:
+            table = pq.read_table(pq_path)
+            cols = table.column_names
+            pydict = table.to_pydict()
+            num_rows = table.num_rows
+            rows: list[dict[str, str]] = []
+            for idx in range(num_rows):
+                row: dict[str, str] = {}
+                for col in cols:
+                    val = pydict[col][idx]
+                    if val is None:
+                        row[col] = ""
+                    elif isinstance(val, bool):
+                        row[col] = "true" if val else "false"
+                    else:
+                        row[col] = str(val)
+                rows.append(row)
+            return rows
+        except (pa.ArrowInvalid, pa.ArrowException, OSError) as exc:
+            if csv_path.exists():
+                print(
+                    f"Advertencia: no se pudo leer {pq_path.name} ({type(exc).__name__}); "
+                    f"usando respaldo {csv_path.name}.",
+                    file=sys.stderr,
+                )
+            else:
+                raise RenapsiDataNotFoundError(
+                    f"No se pudo leer {pq_path} y no existe respaldo CSV."
+                ) from None
 
     if csv_path.exists():
         with csv_path.open("r", encoding="utf-8-sig", newline="") as fh:
@@ -252,11 +266,24 @@ def listar_agentes_vinculados_offline(
     needle = str(filtro).strip().lower() if filtro is not None and str(filtro).strip() else None
 
     resolved_dir = resolve_default_data_dir(data_dir)
+    corporate_ids: set[str] | None = None
+    if (resolved_dir / "renapsi_empresas.parquet").exists() or (
+        resolved_dir / "renapsi_empresas.csv"
+    ).exists():
+        empresas_rows = _read_table_rows(resolved_dir, "renapsi_empresas")
+        corporate_ids = {
+            r.get("id", "").strip().lower()
+            for r in empresas_rows
+            if r.get("id", "").strip() and not is_unipersonal(r.get("unipersonal", "true"))
+        }
+
     rows = _read_table_rows(resolved_dir, "renapsi_agentes_vinculados")
 
     matches: list[dict[str, str]] = []
     for raw in rows:
         emp_id = raw.get("empresa_id", "").strip()
+        if corporate_ids is not None and emp_id.lower() not in corporate_ids:
+            continue
         emp_nit = raw.get("empresa_nit", "").strip()
         emp_name = raw.get("empresa_razon_social", "").strip()
         agente_nombre = raw.get("agente_nombre", "").strip()
