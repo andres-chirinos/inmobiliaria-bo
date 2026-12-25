@@ -326,6 +326,7 @@ def test_odkn_bundle_conformance_privacy_and_sidecars() -> None:
         "datasets/renapsi_empresas": (False, True),
         "datasets/renapsi_agentes_vinculados": (True, True),
         "services/renapsi_agentes": (True, False),
+        "classifications/agencias_listings": (True, True),
     }
     for cid, (has_pii, allow_llm) in expected_policies.items():
         pol = json.loads((odkn_dir / ".odkn" / "policy" / f"{cid}.policy.json").read_text(encoding="utf-8"))
@@ -358,3 +359,261 @@ def test_odkn_bundle_conformance_privacy_and_sidecars() -> None:
         else:
             assert r["cardinality"] in {"1:1", "N:1"}
             assert r["target_code"] in emp_codes
+
+
+def test_duckdb_python_hash_parity_and_no_dup_fanout(tmp_path: Path) -> None:
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    from extractors.renapsi_crosswalk import normalize_agency_key
+    from inmobiliaria_bo.renapsi.coverage import calcular_cobertura
+
+    data_dir = tmp_path / "data"
+    odkn_dir = tmp_path / "odkn"
+    data_dir.mkdir()
+    odkn_dir.mkdir()
+
+    raw_names = [
+        "\tAlfaZero\t",
+        "\nAlfaZero\n",
+        "\rAlfaZero\r",
+        "Beta\u200b Invisible",
+        "\ufeffBeta Invisible",
+        "\u202eGamma\u2066\u2069",
+        "<!--x-->Delta<!--y-->",
+        "Tag\U000e0041Char",
+        "\u200b\ufeff \t\r\n",
+        "<!--only-->",
+    ]
+    _write_csv(
+        data_dir / "renapsi_empresas.csv",
+        ["id", "nit", "razon_social", "vigente", "fecha_vigencia", "unipersonal", "agentes_count", "detail_fetched", "snapshot_date", "scraped_at"],
+        [
+            {"id": "1", "nit": "001234567", "razon_social": "ALFAZERO S.R.L.", "vigente": "true", "fecha_vigencia": "2027-12-31", "unipersonal": "false", "agentes_count": "0", "detail_fetched": "true", "snapshot_date": "2026-12-24", "scraped_at": "2026-12-24T00:00:00Z"},
+            {"id": "2", "nit": "002345678", "razon_social": "BETA INVISIBLE S.R.L.", "vigente": "true", "fecha_vigencia": "2027-12-31", "unipersonal": "false", "agentes_count": "0", "detail_fetched": "true", "snapshot_date": "2026-12-24", "scraped_at": "2026-12-24T00:00:00Z"},
+        ],
+    )
+    pq.write_table(
+        pa.table(
+            {
+                "listing_uid": [f"s:{i}" for i in range(len(raw_names))],
+                "source": ["infocasas"] * len(raw_names),
+                "department": ["Santa Cruz"] * len(raw_names),
+                "agency_name": raw_names,
+                "snapshot_date": ["2026-12-24"] * len(raw_names),
+            }
+        ),
+        data_dir / "listings.parquet",
+    )
+
+    rep = build_crosswalk(
+        tmp_path,
+        listings_path=data_dir / "listings.parquet",
+        empresas_path=data_dir / "renapsi_empresas.csv",
+    )
+    assert rep["extraction"] == {}
+    assert normalize_agency_key("\u200b\ufeff \t\r\n") == ""
+    assert rep["crosswalk"]["empty_agency_listings"] == 2
+    assert rep["crosswalk"]["covered_listings_count"] == 5
+
+    # Duplicar una fila en agencias_listings.csv NO debe producir fan-out en DuckDB
+    ag_csv = odkn_dir / "classifications" / "agencias_listings.csv"
+    lines = ag_csv.read_text(encoding="utf-8").splitlines()
+    ag_csv.write_text("\n".join([*lines, lines[1]]) + "\n", encoding="utf-8", newline="\n")
+
+    cov = calcular_cobertura(data_dir=data_dir, odkn_dir=odkn_dir)
+    assert cov["total_listings"] == len(raw_names)
+    assert cov["matched_listings"] == 5
+    assert cov["sin_agencia_listings"] == 2
+    assert cov["unmatched_listings"] == 3
+
+    # Verificar el SQL verbatim de cobertura_renapsi_mercado.md apuntando al temp dir
+    md = REPO_ROOT / "odkn" / "computations" / "cobertura_renapsi_mercado.md"
+    _, body = _parse_frontmatter(md)
+    sql = re.findall(r"```sql\n(.*?)```", body, re.DOTALL)[0]
+    sql_tmp = (
+        sql.replace("read_parquet('data/listings.parquet')", f"read_parquet('{data_dir / 'listings.parquet'}')")
+        .replace(
+            "read_csv('odkn/crosswalks/agencias_listings_renapsi.csv'",
+            f"read_csv('{odkn_dir / 'crosswalks' / 'agencias_listings_renapsi.csv'}'",
+        )
+        .replace(
+            "read_parquet('data/renapsi_empresas.parquet')",
+            f"read_csv('{data_dir / 'renapsi_empresas.csv'}', header=true, all_varchar=true)",
+        )
+        .replace("AND e.unipersonal = false", "AND LOWER(TRIM(COALESCE(e.unipersonal, 'true'))) IN ('false', '0')")
+    )
+    con = duckdb.connect()
+    try:
+        rows = con.execute(sql_tmp).fetchall()
+    finally:
+        con.close()
+    assert sum(r[2] for r in rows) == len(raw_names)
+    assert sum(r[2] for r in rows if r[1] == "registrada_renapsi") == 5
+    assert sum(r[2] for r in rows if r[1] == "sin_agencia") == 2
+
+
+def test_crosswalk_embedded_pii_fail_closed_ascii_nit_bom_and_norm(tmp_path: Path) -> None:
+    from extractors.renapsi_crosswalk import classify_pii
+
+    for pii_val in (
+        "Cel: +591 700-12345",
+        "WhatsApp 70012345",
+        "Tel. (2) 2123456",
+        "Agencia Perez 71234567",
+        "INMO 700-12345",
+        "wa.me/59170012345",
+        "t.me/miagencia",
+    ):
+        assert classify_pii(pii_val) == "phone", pii_val
+    assert classify_pii("user@localhost") == "email"
+    for benign in ("CENTURY 21", "RE/MAX", "Grupo 2026", "Inmobiliaria NIT 410648021"):
+        assert classify_pii(benign) is None, benign
+
+    assert normalize_legal_name("ACME E.U.") == "acme"
+    assert normalize_legal_name("ALTO\u02bcS S.R.L.") == "alto s"
+    assert normalize_legal_name("ALTO`S S.R.L.") == "alto s"
+
+    data_dir = tmp_path / "data"
+    odkn_dir = tmp_path / "odkn"
+    data_dir.mkdir()
+    odkn_dir.mkdir()
+
+    # Escribir CSVs con BOM UTF-8 en la entrada
+    emp_csv = data_dir / "renapsi_empresas.csv"
+    with emp_csv.open("w", encoding="utf-8-sig", newline="") as fh:
+        w = csv.DictWriter(
+            fh,
+            fieldnames=["id", "nit", "razon_social", "vigente", "fecha_vigencia", "unipersonal", "agentes_count", "detail_fetched", "snapshot_date", "scraped_at"],
+            lineterminator="\n",
+        )
+        w.writeheader()
+        w.writerow({"id": "1", "nit": "100000001", "razon_social": "ACME E.U.", "vigente": "true", "fecha_vigencia": "2027-12-31", "unipersonal": "false", "agentes_count": "0", "detail_fetched": "true", "snapshot_date": "2026-12-24", "scraped_at": "2026-12-24T00:00:00Z"})
+        w.writerow({"id": "2", "nit": "7000002", "razon_social": "AMBIGUO S.R.L.", "vigente": "true", "fecha_vigencia": "2027-12-31", "unipersonal": "maybe", "agentes_count": "0", "detail_fetched": "false", "snapshot_date": "2026-12-24", "scraped_at": "2026-12-24T00:00:00Z"})
+        w.writerow({"id": "3", "nit": "12345678\u00b2", "razon_social": "SUPER NIT S.R.L.", "vigente": "true", "fecha_vigencia": "2027-12-31", "unipersonal": "false", "agentes_count": "0", "detail_fetched": "false", "snapshot_date": "2026-12-24", "scraped_at": "2026-12-24T00:00:00Z"})
+        w.writerow({"id": "4", "nit": "\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669", "razon_social": "ARABIC NIT S.R.L.", "vigente": "true", "fecha_vigencia": "2027-12-31", "unipersonal": "false", "agentes_count": "0", "detail_fetched": "false", "snapshot_date": "2026-12-24", "scraped_at": "2026-12-24T00:00:00Z"})
+
+    lst_csv = data_dir / "listings.csv"
+    with lst_csv.open("w", encoding="utf-8-sig", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=["agency_name", "source", "snapshot_date"], lineterminator="\n")
+        w.writeheader()
+        w.writerow({"agency_name": "Acme", "source": "infocasas", "snapshot_date": "2026-12-24"})
+        w.writerow({"agency_name": "Cel: +591 700-12345", "source": "infocasas", "snapshot_date": "2026-12-24"})
+
+    rep = build_crosswalk(tmp_path, listings_path=lst_csv, empresas_path=emp_csv)
+    assert rep["crosswalk"]["total_listings"] == 2
+    assert rep["crosswalk"]["empty_agency_listings"] == 0
+    assert rep["crosswalk"]["matched_1_to_1"] == 1
+    assert rep["privacy"]["pii_redacted_agency_phones"] == 1
+    assert rep["extraction"] == {}
+
+    out_emp = odkn_dir / "classifications" / "renapsi_empresas.csv"
+    out_ag = odkn_dir / "classifications" / "agencias_listings.csv"
+    for p in (out_emp, out_ag, odkn_dir / "crosswalks" / "agencias_listings_renapsi.csv"):
+        raw = p.read_bytes()
+        assert not raw.startswith(b"\xef\xbb\xbf")
+        assert b"\r\n" not in raw
+
+    emp_codes = [r["code"] for r in csv.DictReader(out_emp.open(encoding="utf-8", newline=""))]
+    assert emp_codes == ["100000001"]
+    assert "700-12345" not in out_ag.read_text(encoding="utf-8")
+
+
+def test_sync_odkn_cli_and_classifications_generated_at(tmp_path: Path) -> None:
+    import subprocess
+    import sys
+
+    help_proc = subprocess.run(
+        [sys.executable, "-m", "extractors.sync_odkn", "--help"],
+        capture_output=True,
+        text=True,
+        cwd=str(REPO_ROOT),
+        check=False,
+    )
+    assert help_proc.returncode == 0
+    assert "usage:" in help_proc.stdout.lower()
+    assert "--repo-root" in help_proc.stdout
+
+    copy_root = tmp_path / "repo"
+    shutil.copytree(REPO_ROOT / "odkn", copy_root / "odkn")
+    (copy_root / "data").mkdir()
+    for fname in (
+        "listings.parquet",
+        "listings.csv",
+        "price_history.parquet",
+        "renapsi_empresas.parquet",
+        "renapsi_empresas.csv",
+        "renapsi_agentes_vinculados.parquet",
+        "renapsi_agentes_vinculados.csv",
+    ):
+        shutil.copy2(REPO_ROOT / "data" / fname, copy_root / "data" / fname)
+
+    cls_csv = copy_root / "odkn" / "classifications" / "renapsi_empresas.csv"
+    cls_md = copy_root / "odkn" / "classifications" / "renapsi_empresas.md"
+    before_fm, _ = _parse_frontmatter(cls_md)
+    cls_csv.write_text(cls_csv.read_text(encoding="utf-8") + "\n", encoding="utf-8", newline="\n")
+
+    run_proc = subprocess.run(
+        [sys.executable, "-m", "extractors.sync_odkn", "--repo-root", str(copy_root)],
+        capture_output=True,
+        text=True,
+        cwd=str(REPO_ROOT),
+        check=False,
+    )
+    assert run_proc.returncode == 0
+    after_fm, _ = _parse_frontmatter(cls_md)
+    assert after_fm["x-odkn"]["distributions"][0]["sha256"] == sha256_file(cls_csv)
+    assert after_fm["generated"]["at"] != before_fm["generated"]["at"]
+    assert "verified" not in after_fm
+
+    # Segunda ejecución idempotente
+    assert sync_bundle(copy_root)["updated_files"] == []
+
+
+def test_real_snapshot_csvs_match_frictionless_schemas() -> None:
+    import datetime as dt
+
+    pairs = (
+        ("data/renapsi_empresas.csv", "odkn/datasets/renapsi_empresas.schema.json"),
+        ("data/renapsi_agentes_vinculados.csv", "odkn/datasets/renapsi_agentes_vinculados.schema.json"),
+    )
+    for csv_rel, schema_rel in pairs:
+        schema = json.loads((REPO_ROOT / schema_rel).read_text(encoding="utf-8"))
+        fields = schema["fields"]
+        field_names = [f["name"] for f in fields]
+        pk = schema.get("primaryKey")
+        seen_pk: set[str] = set()
+
+        with (REPO_ROOT / csv_rel).open("r", encoding="utf-8", newline="") as fh:
+            reader = csv.DictReader(fh)
+            assert reader.fieldnames == field_names
+            rows = list(reader)
+        assert rows
+
+        for row in rows:
+            for field in fields:
+                name = field["name"]
+                ftype = field["type"]
+                constraints = field.get("constraints") or {}
+                val = row[name]
+                if constraints.get("required"):
+                    assert val != "", f"{csv_rel}: required field {name} empty"
+                if val == "":
+                    continue
+                if "pattern" in constraints:
+                    assert re.fullmatch(constraints["pattern"], val), f"{csv_rel}: {name}={val!r}"
+                if ftype == "boolean":
+                    assert val in {"true", "false"}, f"{csv_rel}: {name}={val!r}"
+                elif ftype == "integer":
+                    ival = int(val)
+                    if "minimum" in constraints:
+                        assert ival >= constraints["minimum"]
+                elif ftype == "date":
+                    dt.date.fromisoformat(val)
+                elif ftype == "datetime":
+                    dt.datetime.fromisoformat(val)
+            if pk:
+                assert row[pk] not in seen_pk, f"{csv_rel}: duplicate pk {row[pk]}"
+                seen_pk.add(row[pk])
+            if "unipersonal" in row:
+                assert row["unipersonal"] == "false"

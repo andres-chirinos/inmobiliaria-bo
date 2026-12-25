@@ -878,3 +878,256 @@ def test_offline_parquet_fixture_and_httpx_direct_transport(tmp_path: Path) -> N
         pytest.raises(RenapsiApiError),
     ):
         client.buscar_empresas("test")
+
+
+def test_resolve_base_url_rejects_ssrf_http_query_fragment_and_userinfo(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for var in ("RENAPSI_API_BASE_URL", "RENAPSI_BASE_URL", "INMOBILIARIA_BO_RENAPSI_BASE_URL"):
+        monkeypatch.delenv(var, raising=False)
+    for bad in (
+        "http://example.com/api",
+        "http://169.254.169.254/latest/meta-data",
+        "https://169.254.169.254/api",
+        "https://user:pass@certificaciones-api.produccion.gob.bo/api",
+        "https://certificaciones-api.produccion.gob.bo/api?leak=1",
+        "https://certificaciones-api.produccion.gob.bo/api#frag",
+        "http://127.0.0.1:9/api?",
+        "http://[fe80::1]/api",
+    ):
+        with pytest.raises(RenapsiValidationError):
+            resolve_base_url(bad)
+    for good in (
+        "https://certificaciones-api.produccion.gob.bo/api",
+        "http://127.0.0.1:9000/api",
+        "http://localhost:8000/api",
+        "http://[::1]:8000/api",
+    ):
+        assert resolve_base_url(good) == good
+
+
+def test_retry_after_inf_nan_huge_and_exc_context_clean() -> None:
+    for raw_ra in ("inf", "nan", "1e308", "-5"):
+        def _handler_429(request: httpx.Request, ra: str = raw_ra) -> httpx.Response:
+            return httpx.Response(
+                429,
+                headers={"Retry-After": ra},
+                json={"finalizado": False, "codigo": 429, "mensaje": "Too Many Requests"},
+            )
+
+        with (
+            httpx.Client(transport=httpx.MockTransport(_handler_429)) as hc,
+            RenapsiClient(
+                base_url="http://127.0.0.1:9/api",
+                http_client=hc,
+                max_retries=0,
+                sleep_fn=lambda _: None,
+                jitter_fn=lambda _: 0.0,
+            ) as client,
+        ):
+            with pytest.raises(RenapsiRateLimitError) as exc_info:
+                client.consultar_agente("CI", "8877665-1Z")
+            assert exc_info.value.__context__ is None
+            assert "8877665" not in str(exc_info.value)
+            assert "Retry-After=" in str(exc_info.value)
+            assert len(str(exc_info.value)) < 160
+
+    # Verificar __context__ is None en ConnectError, envelope false y JSON/UTF-8 inválido
+    secret_ci = "8877665-1Z"
+    with (
+        RenapsiClient(base_url="http://127.0.0.1:1/api", max_retries=0, timeout=0.5) as client,
+        pytest.raises(RenapsiApiError) as exc_conn,
+    ):
+        client.consultar_agente("CI", secret_ci)
+    assert exc_conn.value.__context__ is None
+    assert secret_ci not in str(exc_conn.value)
+
+    def _handler_env(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"finalizado": False, "mensaje": f"Rejected {secret_ci}"})
+
+    with (
+        httpx.Client(transport=httpx.MockTransport(_handler_env)) as hc,
+        RenapsiClient(base_url="http://127.0.0.1:9/api", http_client=hc, max_retries=0) as client,
+        pytest.raises(RenapsiApiError) as exc_env,
+    ):
+        client.consultar_agente("CI", secret_ci)
+    assert exc_env.value.__context__ is None
+    assert secret_ci not in str(exc_env.value)
+    assert "8877665" not in str(exc_env.value)
+
+    def _handler_bad_utf8(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=b"\xff\xfe\x008877665-1Z", headers={"Content-Type": "application/json"})
+
+    with (
+        httpx.Client(transport=httpx.MockTransport(_handler_bad_utf8)) as hc,
+        RenapsiClient(base_url="http://127.0.0.1:9/api", http_client=hc, max_retries=0) as client,
+        pytest.raises(RenapsiApiError) as exc_utf8,
+    ):
+        client.consultar_agente("CI", secret_ci)
+    assert exc_utf8.value.__context__ is None
+    assert secret_ci not in str(exc_utf8.value)
+
+
+def test_sanitize_secret_variants_http2_socks_suppression_and_strict_bool_live() -> None:
+    from inmobiliaria_bo.renapsi.client import _suppress_http_url_logs
+    from inmobiliaria_bo.renapsi.models import sanitize_secret
+
+    assert sanitize_secret("err 8877665%2f1z", "8877665/1Z") == "err [redacted]"
+    assert sanitize_secret("err 8877665%3a1z", "8877665:1Z") == "err [redacted]"
+    assert sanitize_secret("err e%2b8877665", "E+8877665") == "err [redacted]"
+    assert sanitize_secret("Error base=8877665", "E-8877665") == "Error base=[redacted]"
+    assert sanitize_secret("Error base=8877665", "8877665-1Z") == "Error base=[redacted]"
+
+    for name in ("httpcore.http2", "httpcore.socks"):
+        logging.getLogger(name).setLevel(logging.DEBUG)
+    with _suppress_http_url_logs():
+        for name in ("httpcore.http2", "httpcore.socks"):
+            assert not logging.getLogger(name).isEnabledFor(logging.DEBUG)
+
+    # JSON en vivo: "false", 0 y "0" deben tratarse fail-closed como unipersonal
+    def _handler_nonbool(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "finalizado": True,
+                "mensaje": "ok",
+                "datos": {
+                    "total": 3,
+                    "filas": [
+                        {"id": CORP_UUID, "nit": "111111111", "razonSocial": "STR FALSE", "vigente": True, "unipersonal": "false"},
+                        {"id": UNI_UUID, "nit": "222222222", "razonSocial": "INT ZERO", "vigente": True, "unipersonal": 0},
+                        {"id": MISSING_UUID, "nit": "333333333", "razonSocial": "STR ZERO", "vigente": True, "unipersonal": "0"},
+                    ],
+                },
+            },
+        )
+
+    with (
+        httpx.Client(transport=httpx.MockTransport(_handler_nonbool)) as hc,
+        RenapsiClient(base_url="http://127.0.0.1:9/api", http_client=hc) as client,
+    ):
+        res = client.buscar_empresas("%%%")
+    assert res.filas == []
+    assert res.withheld_unipersonal_count == 3
+
+
+def test_corrupt_parquet_falls_back_to_csv_and_cross_filters_agents(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data_dir = _create_offline_csv_fixture(tmp_path)
+    odkn_dir = tmp_path / "odkn"
+    (odkn_dir / "crosswalks").mkdir(parents=True)
+
+    # Añadir un agente vinculado perteneciente a UNI_UUID (debe filtrarse!)
+    with (data_dir / "renapsi_agentes_vinculados.csv").open("a", encoding="utf-8", newline="") as fh:
+        fh.write(f"{UNI_UUID},7654321,PERSONA SINTETICA PRIVADA,AGENTE PRIVADO,2026-12-10,2026-12-24,2026-12-24T00:00:00Z\n")
+
+    # Escribir Parquet corrupto junto al CSV válido
+    (data_dir / "renapsi_empresas.parquet").write_bytes(b"NOT_A_PARQUET_FILE")
+    (data_dir / "renapsi_agentes_vinculados.parquet").write_bytes(b"CORRUPT")
+
+    res = buscar_empresas_offline("alfa", data_dir=data_dir)
+    assert res.total == 1 and res.filas[0].nit == "012345678"
+    err = capsys.readouterr().err
+    assert "respaldo" in err.lower()
+
+    ags = listar_agentes_vinculados_offline(data_dir=data_dir)
+    assert ags["total"] == 1
+    assert ags["agentes"][0]["empresa_id"] == CORP_UUID
+
+    # Cobertura DuckDB también hace fallback de renapsi_empresas.parquet corrupto -> CSV
+    _write_csv(
+        data_dir / "listings.csv",
+        ["source", "department", "agency_name"],
+        [{"source": "infocasas", "department": "Santa Cruz", "agency_name": "Alfa"}],
+    )
+    pq.write_table(
+        pa.table({"source": ["infocasas"], "department": ["Santa Cruz"], "agency_name": ["Alfa"]}),
+        data_dir / "listings.parquet",
+    )
+    _write_csv(
+        odkn_dir / "crosswalks" / "agencias_listings_renapsi.csv",
+        ["source_code", "target_code", "valid_from", "valid_to", "cardinality", "rule_ref"],
+        [],
+    )
+    cov = calcular_cobertura(data_dir=data_dir, odkn_dir=odkn_dir)
+    assert cov["total_listings"] == 1
+    assert "respaldo" in capsys.readouterr().err.lower()
+
+
+def test_mcp_shared_rate_limiter_nonblocking_and_strict_args() -> None:
+    hits: list[float] = []
+    lock = threading.Lock()
+
+    class PacingHandler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: Any) -> None:
+            return
+
+        def do_GET(self) -> None:
+            import time as _time
+
+            with lock:
+                hits.append(_time.monotonic())
+                idx = len(hits)
+            body = json.dumps(
+                {
+                    "finalizado": True,
+                    "mensaje": "ok",
+                    "datos": {
+                        "total": 1,
+                        "filas": [
+                            {
+                                "id": CORP_UUID,
+                                "nit": "410864027",
+                                "razonSocial": "ALFA BIENES S.R.L.",
+                                "vigente": True,
+                                "unipersonal": False,
+                            }
+                        ],
+                    },
+                }
+            ).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            if idx == 1:
+                self.send_header("X-Ratelimit-Limit", "10")
+                self.send_header("X-Ratelimit-Remaining", "0")
+                self.send_header("X-Ratelimit-Reset", "1")
+            else:
+                self.send_header("X-Ratelimit-Limit", "10")
+                self.send_header("X-Ratelimit-Remaining", "9")
+                self.send_header("X-Ratelimit-Reset", "60")
+            self.end_headers()
+            self.wfile.write(body)
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), PacingHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    host, port = server.server_address
+    base_url = f"http://{host}:{port}/api"
+    try:
+        reqs = [
+            *_init_messages(),
+            {"jsonrpc": "2.0", "id": 10, "method": "tools/call", "params": {"name": "renapsi_buscar_empresas", "arguments": {"filtro": "alfa"}}},
+            {"jsonrpc": "2.0", "id": 11, "method": "tools/call", "params": {"name": "renapsi_buscar_empresas", "arguments": {"filtro": "alfa"}}},
+            {"jsonrpc": "2.0", "id": 12, "method": "tools/list", "params": {}},
+            {"jsonrpc": "2.0", "id": 13, "method": "tools/call", "params": {"name": "renapsi_cobertura_listings", "arguments": {"extra_key": 123}}},
+            {"jsonrpc": "2.0", "id": 14, "method": "tools/call", "params": {"name": "renapsi_buscar_empresas", "arguments": {"filtro": "alfa", "offline": "false"}}},
+            {"jsonrpc": "2.0", "id": 15, "method": "tools/list", "params": {}},
+        ]
+        # Duplicate id=12 to verify Counter pending_ids handles duplicates cleanly
+        reqs.append({"jsonrpc": "2.0", "id": 12, "method": "tools/list", "params": {}})
+        resps, _, rc = _mcp_roundtrip(["--base-url", base_url], reqs)
+        assert rc == 0
+        assert len(hits) == 2
+        assert (hits[1] - hits[0]) >= 0.85, f"Rate limiter not shared across MCP calls: delta={hits[1] - hits[0]:.3f}s"
+
+        by_id = {r["id"]: r for r in resps if "id" in r}
+        assert by_id[13]["result"]["isError"] is True
+        assert by_id[14]["result"]["isError"] is True
+        order = [r["id"] for r in resps if "id" in r]
+        assert order.index(12) < order.index(11), f"tools/list blocked behind rate-limit wait: order={order}"
+    finally:
+        server.shutdown()
+        server.server_close()

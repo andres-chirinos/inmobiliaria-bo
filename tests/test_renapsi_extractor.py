@@ -132,10 +132,19 @@ def test_rate_limiter_honors_headers_and_isolates_routes() -> None:
     limiter.wait("empresas_list")
     assert sleeps == []
 
-    # remaining <= 1 obliga a esperar reset + jitter antes del siguiente call de esa ruta.
+    # remaining == 1 aún permite usar el último slot con pacing default_delay.
     limiter.record_response(
         "empresas_list",
         {"X-Ratelimit-Limit": "10", "X-Ratelimit-Remaining": "1", "X-Ratelimit-Reset": "25"},
+    )
+    limiter.wait("empresas_list")
+    assert sleeps == [pytest.approx(6.1)]
+    sleeps.clear()
+
+    # remaining <= 0 obliga a esperar reset + jitter antes del siguiente call de esa ruta.
+    limiter.record_response(
+        "empresas_list",
+        {"X-Ratelimit-Limit": "10", "X-Ratelimit-Remaining": "0", "X-Ratelimit-Reset": "25"},
     )
     # Otra ruta tiene cubo independiente.
     limiter.wait("empresas_detail")
@@ -144,7 +153,7 @@ def test_rate_limiter_honors_headers_and_isolates_routes() -> None:
     limiter.wait("empresas_list")
     assert sleeps == [25.5]
 
-    # remaining > 1 mantiene pacing conservador de default_delay.
+    # remaining > 0 mantiene pacing conservador de default_delay.
     limiter.record_response(
         "empresas_list",
         {"X-Ratelimit-Limit": "10", "X-Ratelimit-Remaining": "8", "X-Ratelimit-Reset": "20"},
@@ -678,3 +687,221 @@ def test_checkpoint_resume_failed_detail_and_detail_unipersonal_flip(
     assert FAKE_FLIP_UNI_NAME not in all_text
     assert FAKE_FLIP_UNI_NIT not in all_text
     assert "SHOULD NOT APPEAR" not in all_text
+
+
+def test_page_overlap_unipersonal_flip_both_orders() -> None:
+    # Caso A: pagina 1 false -> pagina 2 true (eviccion obligatoria)
+    # Caso B: pagina 1 true -> pagina 2 false (no reinsertar)
+    for flip_order in ("false_to_true", "true_to_false"):
+        first_uni = flip_order == "true_to_false"
+        second_uni = not first_uni
+        extra_corp = [
+            {
+                "id": f"99999999-9999-4999-8999-99999999990{i}",
+                "nit": f"40000000{i}",
+                "razonSocial": f"CORP {i} S.R.L.",
+                "vigente": True,
+                "fechaVigencia": "2027-12-31",
+                "unipersonal": False,
+            }
+            for i in range(9)
+        ]
+        pages = {
+            1: [
+                *extra_corp,
+                {
+                    "id": FLIP_UNI_ID,
+                    "nit": FAKE_FLIP_UNI_NIT,
+                    "razonSocial": FAKE_FLIP_UNI_NAME,
+                    "vigente": True,
+                    "fechaVigencia": "2027-12-31",
+                    "unipersonal": first_uni,
+                },
+            ],
+            2: [
+                {
+                    "id": FLIP_UNI_ID,
+                    "nit": FAKE_FLIP_UNI_NIT,
+                    "razonSocial": FAKE_FLIP_UNI_NAME,
+                    "vigente": True,
+                    "fechaVigencia": "2027-12-31",
+                    "unipersonal": second_uni,
+                },
+                {
+                    "id": CORP_ID_1,
+                    "nit": "410864027",
+                    "razonSocial": "ULTIMA S.R.L.",
+                    "vigente": True,
+                    "fechaVigencia": "2027-12-31",
+                    "unipersonal": False,
+                },
+            ],
+        }
+
+        def handler(path: str, params: dict[str, str], _call_idx: int, _p: dict = pages) -> tuple[int, dict[str, str], Any]:
+            pag = int(params.get("pagina", "1"))
+            return 200, {}, {"finalizado": True, "mensaje": "ok", "datos": {"total": 11, "filas": _p.get(pag, [])}}
+
+        with MockRenapsiServer(handler) as srv:
+            extractor = RenapsiExtractor(
+                base_url=srv.base_url,
+                delay=0.0,
+                limite=10,
+                sleep_fn=lambda _: None,
+                jitter_fn=lambda _: 0.0,
+            )
+            res = extractor.enumerate_empresas(mode="wildcard")
+
+        corp_ids = {r["id"] for r in res["corporate_records"]}
+        assert FLIP_UNI_ID not in corp_ids, flip_order
+        assert res["unipersonal_excluded_count"] == 1
+        assert len(res["corporate_records"]) == 10
+        assert len(res["corporate_records"]) + res["unipersonal_excluded_count"] == res["api_total"]
+
+
+def test_parse_retry_after_and_rate_limiter_bounds() -> None:
+    assert parse_retry_after("inf", default_seconds=60.0) == 60.0
+    assert parse_retry_after("-inf", default_seconds=60.0) == 60.0
+    assert parse_retry_after("nan", default_seconds=60.0) == 60.0
+    assert parse_retry_after("-5", default_seconds=60.0) == 0.0
+    assert parse_retry_after("1e9", default_seconds=60.0) == 300.0
+    assert parse_retry_after("1e308", default_seconds=60.0) == 300.0
+
+    limiter = RouteRateLimiter(default_delay=0.0, clock_fn=lambda: 0.0, sleep_fn=lambda _: None, jitter_fn=lambda _: 10.0)
+    assert limiter.record_429("empresas_list", 1e9) == 300.0
+    assert limiter.record_429("empresas_list", float("inf")) == 70.0
+
+
+def test_corrupt_poisoned_checkpoints_hostile_fields_uuid_and_exit_code(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    from extractors.renapsi import main as extractor_main
+
+    caplog.set_level(logging.WARNING)
+    calls: dict[str, int] = {"list": 0, CORP_ID_1: 0, CORP_ID_2: 0}
+
+    def handler(path: str, params: dict[str, str], _call_idx: int) -> tuple[int, dict[str, str], Any]:
+        if path == "/api/publico/renapsi/empresas":
+            calls["list"] += 1
+            return (
+                200,
+                {},
+                {
+                    "finalizado": True,
+                    "mensaje": "ok",
+                    "datos": {
+                        "total": 2,
+                        "filas": [
+                            {
+                                "id": CORP_ID_1,
+                                "nit": "111111111",
+                                "razonSocial": "=CMD|' /C calc'!A0\u200b\ufeff\u202e<!--x--> \"Q\"",
+                                "vigente": "false",
+                                "fechaVigencia": "2027-12-31",
+                                "unipersonal": False,
+                            },
+                            {
+                                "id": CORP_ID_2,
+                                "nit": "222222222",
+                                "razonSocial": "DOS S.R.L.",
+                                "vigente": True,
+                                "fechaVigencia": "2027-12-31",
+                                "unipersonal": False,
+                            },
+                        ],
+                    },
+                },
+            )
+        uid = path.rsplit("/", 1)[-1]
+        calls[uid] = calls.get(uid, 0) + 1
+        if uid == CORP_ID_1:
+            return (
+                200,
+                {},
+                {
+                    "finalizado": True,
+                    "mensaje": "ok",
+                    "datos": {
+                        "razonSocial": "=CMD|' /C calc'!A0\u200b\ufeff\u202e<!--x--> \"Q\"",
+                        "nit": "111111111",
+                        "vigente": "false",
+                        "fechaVigencia": "",
+                        "unipersonal": False,
+                        "agentes": [{"nombre": "ANA\u200b\u202e<!--y--> LOPEZ", "desde": "2026-12-01"}],
+                    },
+                },
+            )
+        return 404, {}, {"finalizado": False, "codigo": 404, "mensaje": "No encontrada"}
+
+    out_dir = tmp_path / "data"
+    ckpt_dir = tmp_path / "ckpt"
+    (ckpt_dir / "details").mkdir(parents=True)
+    # Sembrar list_meta.json y detail corruptos + detail envenenado con unipersonal=true
+    (ckpt_dir / "list_meta.json").write_text("{corrupt", encoding="utf-8")
+    (ckpt_dir / "details" / f"{CORP_ID_1}.json").write_text("{bad", encoding="utf-8")
+
+    with MockRenapsiServer(handler) as srv:
+        extractor = RenapsiExtractor(
+            base_url=srv.base_url,
+            delay=0.0,
+            limite=100,
+            max_retries=0,
+            sleep_fn=lambda _: None,
+            jitter_fn=lambda _: 0.0,
+        )
+        # UUID con \n al final debe rechazarse
+        with pytest.raises(ValueError, match="UUID"):
+            extractor.fetch_empresa_detail(f"{CORP_ID_1}\n")
+
+        # main() debe devolver 1 cuando details_failed > 0 y 0 con --allow-partial
+        rc_fail = extractor_main(
+            [
+                "--output-dir", str(out_dir),
+                "--checkpoint-dir", str(ckpt_dir),
+                "--mode", "wildcard",
+                "--base-url", srv.base_url,
+                "--delay", "0",
+            ]
+        )
+        assert rc_fail == 1
+        assert calls["list"] == 1
+        assert calls[CORP_ID_1] == 1
+
+        emp_rows = list(csv.DictReader((out_dir / "renapsi_empresas.csv").open(encoding="utf-8", newline="")))
+        c1 = {r["id"]: r for r in emp_rows}[CORP_ID_1]
+        assert c1["vigente"] == "false"
+        assert c1["fecha_vigencia"] == ""
+        assert "\u200b" not in c1["razon_social"] and "<!--" not in c1["razon_social"]
+        assert c1["razon_social"].startswith("=CMD|")
+
+        ag_rows = list(csv.DictReader((out_dir / "renapsi_agentes_vinculados.csv").open(encoding="utf-8", newline="")))
+        assert ag_rows[0]["agente_nombre"] == "ANA LOPEZ"
+
+        # --allow-partial devuelve 0 aunque CORP_ID_2 siga fallando
+        rc_ok = extractor_main(
+            [
+                "--output-dir", str(out_dir),
+                "--checkpoint-dir", str(ckpt_dir),
+                "--mode", "wildcard",
+                "--base-url", srv.base_url,
+                "--delay", "0",
+                "--allow-partial",
+            ]
+        )
+        assert rc_ok == 0
+
+        # Checkpoint envenenado con unipersonal=true debe ser expulsado
+        (ckpt_dir / "details" / f"{CORP_ID_1}.json").write_text(
+            json.dumps({"unipersonal": True, "nit": "7123456", "agentes": []}),
+            encoding="utf-8",
+        )
+        rep_poison = extractor.run_extraction(
+            output_dir=out_dir,
+            checkpoint_dir=ckpt_dir,
+            mode="wildcard",
+            allow_partial=True,
+        )
+        assert rep_poison["extraction"]["corporate_count"] == 1
+        assert rep_poison["extraction"]["details_fetched"] == 0
+        emp_ids = {r["id"] for r in csv.DictReader((out_dir / "renapsi_empresas.csv").open(encoding="utf-8", newline=""))}
+        assert CORP_ID_1 not in emp_ids
