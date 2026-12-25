@@ -9,7 +9,7 @@ Todos los extractores son independientes, usan únicamente HTTP (`requests` + `B
 | Código | Portal | Volumen aprox. | Técnica de extracción (sin navegador) | Modalidades |
 | :--- | :--- | :---: | :--- | :--- |
 | `c21` | [Century 21 Bolivia](https://c21.com.bo/) | ~6,200 | JSON nativo (`/v/resultados/...?json=true`) con particionado automático por operación × departamento × tipo (tope 15 págs/consulta) | Alquiler/Renta, Venta |
-| `alfa` | [ALFA Inmobiliaria](https://alfa.bo/) | ~5,150 | HTML SSR limpio (`/propiedades?tipo_operacion_id={1,2,3}&page=N`) | Alquiler, Anticrético, Venta |
+| `alfa` | [ALFA Inmobiliaria](https://alfa.bo/) | ~1,173 | HTML SSR limpio (`/propiedades?tipo_operacion_id={1,2,3}&page=N`) | Alquiler, Anticrético, Venta |
 | `remax` | [RE/MAX Bolivia](https://remax.bo/) | ~5,810 | Laravel Inertia JSON (`X-Inertia-Partial-Data: listingsData`) con tipo de cambio de mercado | Alquiler, Anticrético, Venta |
 | `infocasas` | [InfoCasas Bolivia](https://www.infocasas.com.bo/) | ~16,600 | Next.js SSR `__NEXT_DATA__` (`fetchResult.searchFast`) | Alquiler, Anticrético, Alquiler temporal, Venta |
 | `bieninmuebles` | [Bien Inmuebles](https://www.bieninmuebles.com.bo/) | ~260 | Arreglo JSON embebido `const points` + tarjetas HTML (`/busqueda-mapa`) | Alquiler, Anticrético, Venta |
