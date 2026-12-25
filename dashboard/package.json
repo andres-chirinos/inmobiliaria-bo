@@ -1,0 +1,24 @@
+{
+  "name": "inmobiliaria-bo-explorador",
+  "type": "module",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "sync": "uv run --no-project --with pyarrow --with duckdb --with pyyaml python3 scripts/sync_data.py",
+    "dev": "astro dev --host 0.0.0.0 --port 4321",
+    "build": "astro build",
+    "preview": "astro preview --host 0.0.0.0 --port 4321",
+    "verify": "node tests/verify.mjs"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.2.5",
+    "@fontsource/source-serif-4": "^5.2.5",
+    "@observablehq/plot": "^0.6.17",
+    "astro": "^5.7.0",
+    "d3-geo": "^3.1.1",
+    "d3-scale": "^4.0.2"
+  },
+  "devDependencies": {
+    "playwright": "^1.52.0"
+  }
+}
