@@ -31,8 +31,21 @@ CLASSIFICATION_COLUMNS = ("code", "label", "parent_code", "valid_from", "valid_t
 CROSSWALK_COLUMNS = ("source_code", "target_code", "valid_from", "valid_to", "cardinality", "rule_ref")
 RULE_REF_PATH = "/rules/reconciliacion_agencias_renapsi.md"
 
-_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|[^\s@]+@[^\s@]+\.[^\s@]+")
+_EMAIL_RE = re.compile(
+    r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
+    r"|[^\s@]+@[^\s@]+\.[^\s@]+"
+    r"|\b[A-Za-z0-9._%+-]+@localhost\b",
+    re.IGNORECASE,
+)
+_MESSAGING_LINK_RE = re.compile(
+    r"(?:https?://)?(?:www\.)?(?:wa\.me|api\.whatsapp\.com|t\.me)/\S+",
+    re.IGNORECASE,
+)
+_EMBEDDED_PHONE_RE = re.compile(
+    r"(?<![A-Za-z0-9])(?:\+?591[\s.\-()]*)?(?:\(?[234]\)?[\s.\-]*)?[23467](?:[\s.\-]*\d){6,7}(?![A-Za-z0-9])"
+)
 _PHONE_ONLY_RE = re.compile(r"^[+\d\s().\-/]+$")
+_ASCII_DIGITS_RE = re.compile(r"^[0-9]+$")
 _PURE_NEGATIVE_NUMBER_RE = re.compile(r"^-[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?$")
 _FORMULA_PREFIXES = ("=", "+", "@", "\t", "\r")
 _INVISIBLE_IPI_RE = re.compile(
@@ -48,11 +61,13 @@ _LEGAL_SUFFIX_PATTERNS = (
     re.compile(r"\bsrl\b$"),
     re.compile(r"\bs a\b$"),
     re.compile(r"\bsa\b$"),
+    re.compile(r"\be u\b$"),
+    re.compile(r"\beu\b$"),
     re.compile(r"\bltda\b$"),
     re.compile(r"\blimitada\b$"),
 )
 
-_QUOTE_CHARS = ("\u00b4", "\u2019", "\u2018", "\u00a8", "\u201c", "\u201d", '"', "'")
+_QUOTE_CHARS = ("\u00b4", "\u2019", "\u2018", "\u02bc", "`", "\u00a8", "\u201c", "\u201d", '"', "'")
 
 GENERIC_PLACEHOLDERS: frozenset[str] = frozenset(
     {
@@ -154,6 +169,12 @@ def sanitize_csv_cell(value: str) -> str:
     return text
 
 
+def normalize_agency_key(value: Any) -> str:
+    """Normaliza agency_name de forma idéntica al SQL DuckDB antes de SHA-256."""
+    cleaned = strip_ipi(str(value or ""))
+    return cleaned.strip(" \t\n\r")
+
+
 def agency_code(exact_name: str) -> str:
     """Genera un código determinístico ASCII seguro `ag_<12hex>` sin PII."""
     digest = hashlib.sha256(exact_name.encode("utf-8")).hexdigest()[:12]
@@ -161,7 +182,7 @@ def agency_code(exact_name: str) -> str:
 
 
 def classify_pii(value: str) -> str | None:
-    """Detecta correos electrónicos o cadenas compuestas únicamente por teléfono."""
+    """Detecta correos electrónicos, enlaces de mensajería y teléfonos bolivianos."""
     cleaned = strip_ipi(value or "").strip()
     if not cleaned:
         return None
@@ -169,6 +190,10 @@ def classify_pii(value: str) -> str | None:
         return "email"
     digits = sum(ch.isdigit() for ch in cleaned)
     if digits >= 7 and _PHONE_ONLY_RE.match(cleaned):
+        return "phone"
+    if _MESSAGING_LINK_RE.search(cleaned):
+        return "phone"
+    if _EMBEDDED_PHONE_RE.search(cleaned):
         return "phone"
     return None
 
@@ -215,6 +240,21 @@ def _distinctive_tokens(norm_key: str) -> set[str]:
     }
 
 
+def _is_unipersonal_cell(value: Any) -> bool:
+    """Fail-closed: solo False / 'false' / '0' se considera persona jurídica."""
+    if value is False:
+        return False
+    if value is True:
+        return True
+    if isinstance(value, str):
+        norm = value.strip().lower()
+        if norm in ("false", "0"):
+            return False
+        if norm in ("true", "1"):
+            return True
+    return True
+
+
 def _parse_bool(value: Any) -> bool:
     if isinstance(value, bool):
         return value
@@ -238,14 +278,14 @@ def _write_csv_lf(path: Path, columns: tuple[str, ...], rows: list[dict[str, str
 def _load_listings(listings_path: Path) -> list[dict[str, Any]]:
     if listings_path.suffix.lower() == ".parquet":
         return read_parquet_records(listings_path)
-    with listings_path.open("r", encoding="utf-8", newline="") as fh:
+    with listings_path.open("r", encoding="utf-8-sig", newline="") as fh:
         return list(csv.DictReader(fh))
 
 
 def _load_empresas(empresas_path: Path) -> list[dict[str, Any]]:
     if empresas_path.suffix.lower() == ".parquet":
         return read_parquet_records(empresas_path)
-    with empresas_path.open("r", encoding="utf-8", newline="") as fh:
+    with empresas_path.open("r", encoding="utf-8-sig", newline="") as fh:
         return list(csv.DictReader(fh))
 
 
@@ -360,11 +400,11 @@ def build_crosswalk(
     corporate_rows: dict[str, dict[str, str]] = {}
     unipersonal_skipped = 0
     for rec in raw_empresas:
-        if _parse_bool(rec.get("unipersonal")):
+        if _is_unipersonal_cell(rec.get("unipersonal")):
             unipersonal_skipped += 1
             continue
         nit = strip_ipi(str(rec.get("nit") or "")).strip()
-        if not nit or not nit.isdigit():
+        if not nit or not _ASCII_DIGITS_RE.fullmatch(nit):
             continue
         label = sanitize_csv_cell(str(rec.get("razon_social") or ""))
         if not label:
@@ -406,7 +446,7 @@ def build_crosswalk(
     agency_sources: dict[str, set[str]] = defaultdict(set)
     empty_agency_listings = 0
     for rec in raw_listings:
-        raw_name = strip_ipi(str(rec.get("agency_name") or "")).strip()
+        raw_name = normalize_agency_key(rec.get("agency_name"))
         if not raw_name:
             empty_agency_listings += 1
             continue
@@ -546,7 +586,7 @@ def build_crosswalk(
     report: dict[str, Any] = {
         "generated_at": now_iso or str(existing_report.get("generated_at") or utc_now_iso()),
         "snapshot_date": snapshot_date,
-        "extraction": existing_report.get("extraction"),
+        "extraction": existing_report.get("extraction") or {},
         "privacy": existing_privacy,
         "crosswalk": {
             "total_listings": total_listings,

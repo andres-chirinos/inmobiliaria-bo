@@ -6,6 +6,7 @@ bundle `odkn/` sin alterar el cuerpo narrativo ni escribir `verified[]`.
 
 from __future__ import annotations
 
+import argparse
 import json
 import logging
 import re
@@ -161,7 +162,10 @@ def sync_bundle(repo_root: Path) -> dict[str, Any]:
                 continue
 
             def _upd_cls(fm: dict[str, Any], _root: Path = bundle_root) -> bool:
-                return _update_contract_hashes(fm, _root)
+                changed = _update_contract_hashes(fm, _root)
+                if changed:
+                    fm["generated"] = {"by": "inmobiliaria-bo-etl/0.1", "at": now_iso}
+                return changed
 
             if _replace_yaml_frontmatter(md, _upd_cls):
                 stats["updated_files"].append(str(md.relative_to(repo_root)))
@@ -279,3 +283,23 @@ def sync_bundle(repo_root: Path) -> dict[str, Any]:
 
     logger.info("ODKN sync completo. Archivos actualizados: %s", stats["updated_files"])
     return stats
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Sincroniza hashes SHA-256, tamaños y cobertura temporal del bundle ODKN."
+    )
+    parser.add_argument(
+        "--repo-root",
+        type=Path,
+        default=Path("."),
+        help="Raíz del repositorio inmobiliaria-bo (default: .).",
+    )
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    sync_bundle(args.repo_root.resolve())
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
