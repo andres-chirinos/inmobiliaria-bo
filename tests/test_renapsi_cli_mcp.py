@@ -522,11 +522,12 @@ def test_offline_reader_csv_fallback_strings_and_missing_dir(tmp_path: Path) -> 
 def test_coverage_duckdb_matches_real_snapshot_and_missing_error(tmp_path: Path) -> None:
     cov = calcular_cobertura(data_dir=REPO_ROOT / "data", odkn_dir=REPO_ROOT / "odkn")
     report = json.loads((REPO_ROOT / "data" / "renapsi_reconciliation_report.json").read_text(encoding="utf-8"))
-    assert cov["total_listings"] == 26767 == report["crosswalk"]["total_listings"]
-    assert cov["matched_listings"] == 11 == report["crosswalk"]["covered_listings_count"]
-    assert cov["sin_agencia_listings"] == 779 == report["crosswalk"]["empty_agency_listings"]
-    assert cov["unmatched_listings"] == 26767 - 11 - 779
-    assert cov["covered_listings_pct"] == 0.0411 == report["crosswalk"]["covered_listings_pct"]
+    cw = report["crosswalk"]
+    assert cov["total_listings"] == cw["total_listings"] > 0
+    assert cov["matched_listings"] == cw["covered_listings_count"] >= 1
+    assert cov["sin_agencia_listings"] == cw["empty_agency_listings"] >= 0
+    assert cov["unmatched_listings"] == cw["total_listings"] - cw["covered_listings_count"] - cw["empty_agency_listings"]
+    assert cov["covered_listings_pct"] == cw["covered_listings_pct"]
     assert len(cov["by_source"]) == 6
 
     with pytest.raises(RenapsiDataNotFoundError):
@@ -612,8 +613,9 @@ def test_cli_subcommands_exit_codes_and_ci_sanitization(
         out, err = capsys.readouterr()
         assert rc == EXIT_OK
         cov = json.loads(out)
-        assert cov["total_listings"] == 26767
-        assert cov["matched_listings"] == 11
+        report = json.loads((REPO_ROOT / "data" / "renapsi_reconciliation_report.json").read_text(encoding="utf-8"))
+        assert cov["total_listings"] == report["crosswalk"]["total_listings"]
+        assert cov["matched_listings"] == report["crosswalk"]["covered_listings_count"]
     finally:
         server.shutdown()
         server.server_close()
@@ -737,14 +739,15 @@ def test_mcp_stdio_fail_closed_default_and_env_gating(tmp_path: Path) -> None:
         assert "7654321" not in by_id[5]["result"]["content"][0]["text"]
 
         # listar_agentes_vinculados funciona sin CI
+        report = json.loads((REPO_ROOT / "data" / "renapsi_reconciliation_report.json").read_text(encoding="utf-8"))
         ags = json.loads(by_id[6]["result"]["content"][0]["text"])
-        assert ags["total"] == 148
+        assert ags["total"] == report["extraction"]["agentes_vinculados_rows"]
         assert len(ags["agentes"]) == 5
 
         # cobertura funciona vía DuckDB
         cov = json.loads(by_id[7]["result"]["content"][0]["text"])
-        assert cov["total_listings"] == 26767
-        assert cov["matched_listings"] == 11
+        assert cov["total_listings"] == report["crosswalk"]["total_listings"]
+        assert cov["matched_listings"] == report["crosswalk"]["covered_listings_count"]
 
         # 2. Valores falsy de INMOBILIARIA_BO_ALLOW_PERSONAL_DATA mantienen 4 herramientas
         for falsy in ("0", "false", ""):
