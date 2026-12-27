@@ -1,65 +1,66 @@
 ---
 type: Crosswalk
-title: "Crosswalk: Agencias de Listings a Empresas Jurídicas RENAPSI"
-description: "Correspondencia conservadora estricta (1:1, N:1 y 1:0) entre agencias publicadas en portales inmobiliarios y empresas jurídicas (unipersonal = false) registradas en RENAPSI."
-resource: "/crosswalks/agencias_listings_renapsi.csv"
+title: 'Crosswalk: Agencias de Listings a Empresas Jurídicas RENAPSI'
+description: Correspondencia conservadora estricta (1:1, N:1 y 1:0) entre agencias publicadas en portales
+  inmobiliarios y empresas jurídicas (unipersonal = false) registradas en RENAPSI.
+resource: /crosswalks/agencias_listings_renapsi.csv
 tags:
-  - crosswalk
-  - xkos
-  - renapsi
-  - inmobiliaria
-  - "TLP:CLEAR"
+- crosswalk
+- xkos
+- renapsi
+- inmobiliaria
+- TLP:CLEAR
 status: draft
 generated:
-  by: "agent:inmobiliaria-bo-m2/0.1"
-  at: "2026-12-24T23:59:00Z"
+  by: inmobiliaria-bo-etl/0.1
+  at: '2026-12-27T10:10:00Z'
 sources:
-  - id: dp-crosswalk
-    resource: "/crosswalks/datapackage.yaml"
-    title: "Data Package del crosswalk agencias_listings_renapsi"
-  - id: rule-reconciliacion
-    resource: "/rules/reconciliacion_agencias_renapsi.md"
-    title: "Regla de reconciliación conservadora estricta a RENAPSI"
-  - id: cls-agencias
-    resource: "/classifications/agencias_listings.md"
-    title: "Clasificación de agencias en listings (ag_<12hex>)"
-  - id: cls-renapsi
-    resource: "/classifications/renapsi_empresas.md"
-    title: "Clasificación de empresas jurídicas RENAPSI (NIT)"
+- id: dp-crosswalk
+  resource: /crosswalks/datapackage.yaml
+  title: Data Package del crosswalk agencias_listings_renapsi
+- id: rule-reconciliacion
+  resource: /rules/reconciliacion_agencias_renapsi.md
+  title: Regla de reconciliación conservadora estricta a RENAPSI
+- id: cls-agencias
+  resource: /classifications/agencias_listings.md
+  title: Clasificación de agencias en listings (ag_<12hex>)
+- id: cls-renapsi
+  resource: /classifications/renapsi_empresas.md
+  title: Clasificación de empresas jurídicas RENAPSI (NIT)
 x-odkn:
   metadata:
-    - path: "/crosswalks/datapackage.yaml"
-      sha256: "da1aa05d297ad229d187d1623c64925d6934c6ea03301ce39c3c288e86c0e7c5"
-      standard: "datapackage/2.0"
+  - path: /crosswalks/datapackage.yaml
+    sha256: da1aa05d297ad229d187d1623c64925d6934c6ea03301ce39c3c288e86c0e7c5
+    standard: datapackage/2.0
   contracts:
-    - path: "/crosswalks/agencias_listings_renapsi.schema.json"
-      sha256: "19079f28f71d331c8ce132f5212a64cada5f3653f9f4fa313395fe128a90c96d"
-      standard: "tableschema/2.0"
+  - path: /crosswalks/agencias_listings_renapsi.schema.json
+    sha256: 19079f28f71d331c8ce132f5212a64cada5f3653f9f4fa313395fe128a90c96d
+    standard: tableschema/2.0
   distributions:
-    - path: "/crosswalks/agencias_listings_renapsi.csv"
-      sha256: "bfee15fe0c6ae98d7cca504f596d012cebd84f2112c2a75a7a64a920a166a472"
-      media_type: "text/csv"
-      byte_size: 76649
+  - path: /crosswalks/agencias_listings_renapsi.csv
+    sha256: 735ecc82da1acb3bda7c3a287afa00e4ac3bb974cdf29abf61cba8361a619a3e
+    media_type: text/csv
+    byte_size: 76649
   lineage:
-    - relation: "prov:used"
-      path: "/classifications/agencias_listings.md"
-      title: "Clasificación origen: agencias en listings"
-    - relation: "prov:used"
-      path: "/classifications/renapsi_empresas.md"
-      title: "Clasificación destino: empresas jurídicas RENAPSI"
-    - relation: "prov:wasGeneratedBy"
-      ref: "https://github.com/andres-chirinos/inmobiliaria-bo"
-      engine: "python"
-      job: "extractors.renapsi_crosswalk --repo-root ."
-      repository: "https://github.com/andres-chirinos/inmobiliaria-bo"
-      title: "Constructor determinístico de crosswalk RENAPSI"
+  - relation: prov:used
+    path: /classifications/agencias_listings.md
+    title: 'Clasificación origen: agencias en listings'
+  - relation: prov:used
+    path: /classifications/renapsi_empresas.md
+    title: 'Clasificación destino: empresas jurídicas RENAPSI'
+  - relation: prov:wasGeneratedBy
+    ref: https://github.com/andres-chirinos/inmobiliaria-bo
+    engine: python
+    job: extractors.renapsi_crosswalk --repo-root .
+    repository: https://github.com/andres-chirinos/inmobiliaria-bo
+    title: Constructor determinístico de crosswalk RENAPSI
   relations:
-    - predicate: "skos:relatedMatch"
-      path: "/classifications/renapsi_empresas.md"
-    - predicate: "skos:related"
-      path: "/rules/reconciliacion_agencias_renapsi.md"
-    - predicate: "skos:related"
-      path: "/computations/cobertura_renapsi_mercado.md"
+  - predicate: skos:relatedMatch
+    path: /classifications/renapsi_empresas.md
+  - predicate: skos:related
+    path: /rules/reconciliacion_agencias_renapsi.md
+  - predicate: skos:related
+    path: /computations/cobertura_renapsi_mercado.md
 ---
 
 # Crosswalk: Agencias de Listings a Empresas Jurídicas RENAPSI

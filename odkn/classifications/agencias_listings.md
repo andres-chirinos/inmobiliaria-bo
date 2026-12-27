@@ -1,48 +1,49 @@
 ---
 type: Classification
-title: "Agencias y Publicadores en Listings Inmobiliarios"
-description: "Clasificación controlada de los nombres distintos de agencia (agency_name) observados en data/listings.csv, con códigos hash determinísticos ag_<12hex> y redacción de correos/teléfonos."
-resource: "/classifications/agencias_listings.csv"
+title: Agencias y Publicadores en Listings Inmobiliarios
+description: Clasificación controlada de los nombres distintos de agencia (agency_name) observados en
+  data/listings.csv, con códigos hash determinísticos ag_<12hex> y redacción de correos/teléfonos.
+resource: /classifications/agencias_listings.csv
 tags:
-  - inmobiliaria
-  - agencias
-  - clasificacion
-  - privacidad
-  - "TLP:CLEAR"
+- inmobiliaria
+- agencias
+- clasificacion
+- privacidad
+- TLP:CLEAR
 status: draft
 generated:
-  by: "agent:inmobiliaria-bo-m2/0.1"
-  at: "2026-12-24T23:59:00Z"
+  by: inmobiliaria-bo-etl/0.1
+  at: '2026-12-27T10:10:00Z'
 sources:
-  - id: cls-renapsi-dp
-    resource: "/classifications/renapsi_datapackage.yaml"
-    title: "Data Package de clasificaciones de reconciliación RENAPSI"
-  - id: ds-listings
-    resource: "/datasets/listings.md"
-    title: "Oferta Inmobiliaria de Bolivia (listings)"
+- id: cls-renapsi-dp
+  resource: /classifications/renapsi_datapackage.yaml
+  title: Data Package de clasificaciones de reconciliación RENAPSI
+- id: ds-listings
+  resource: /datasets/listings.md
+  title: Oferta Inmobiliaria de Bolivia (listings)
 x-odkn:
   metadata:
-    - path: "/classifications/renapsi_datapackage.yaml"
-      sha256: "5db43cd5239a6643b845468e42896c1d32fe0300a8fa2d686cfc2445fba34dfa"
-      standard: "datapackage/2.0"
+  - path: /classifications/renapsi_datapackage.yaml
+    sha256: 5db43cd5239a6643b845468e42896c1d32fe0300a8fa2d686cfc2445fba34dfa
+    standard: datapackage/2.0
   contracts:
-    - path: "/classifications/classification.schema.json"
-      sha256: "ddac9112b56659a1e19aa7c91736a05e5f45e76bebaf0eabfd15a59aa48f1000"
-      standard: "tableschema/2.0"
+  - path: /classifications/classification.schema.json
+    sha256: ddac9112b56659a1e19aa7c91736a05e5f45e76bebaf0eabfd15a59aa48f1000
+    standard: tableschema/2.0
   distributions:
-    - path: "/classifications/agencias_listings.csv"
-      sha256: "053f2aea8951b66dfb21636a0fc07360464cba1c213eaf32ce3406feb849b7ae"
-      media_type: "text/csv"
-      byte_size: 52345
+  - path: /classifications/agencias_listings.csv
+    sha256: d4b8917e56021009745a32eeb2a88c81e027006a57c202fc455f2622113c6af8
+    media_type: text/csv
+    byte_size: 52345
   lineage:
-    - relation: "prov:wasDerivedFrom"
-      path: "/datasets/listings.md"
-      title: "Oferta Inmobiliaria de Bolivia (listings.csv)"
+  - relation: prov:wasDerivedFrom
+    path: /datasets/listings.md
+    title: Oferta Inmobiliaria de Bolivia (listings.csv)
   relations:
-    - predicate: "dct:spatial"
-      ref: "wd:Q750"
-    - predicate: "skos:related"
-      path: "/crosswalks/agencias_listings_renapsi.md"
+  - predicate: dct:spatial
+    ref: wd:Q750
+  - predicate: skos:related
+    path: /crosswalks/agencias_listings_renapsi.md
 ---
 
 # Agencias y Publicadores en Listings Inmobiliarios

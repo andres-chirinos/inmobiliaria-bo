@@ -1,27 +1,27 @@
 {
-  "generated_at": "2026-12-24T23:54:10Z",
-  "snapshot_date": "2026-12-24",
+  "generated_at": "2026-12-27T09:58:47Z",
+  "snapshot_date": "2026-12-27",
   "extraction": {
-    "api_total": 967,
-    "corporate_count": 96,
-    "unipersonal_excluded_count": 871,
+    "api_total": 975,
+    "corporate_count": 98,
+    "unipersonal_excluded_count": 877,
     "unipersonal_nit_length_histogram": {
       "6": 1,
-      "7": 704,
-      "8": 81,
+      "7": 707,
+      "8": 82,
       "9": 5,
-      "10": 75,
-      "11": 5
+      "10": 76,
+      "11": 6
     },
     "unique_ids_match_total": true,
     "complete_universe_verified": true,
     "method": "wildcard",
-    "details_fetched": 96,
+    "details_fetched": 98,
     "details_failed": 0,
-    "agentes_vinculados_rows": 148
+    "agentes_vinculados_rows": 150
   },
   "privacy": {
-    "unipersonal_records_withheld": 871,
+    "unipersonal_records_withheld": 877,
     "pii_redacted_agency_emails": 2,
     "pii_redacted_agency_phones": 1
   },
@@ -103,6 +103,20 @@
           "nit": "538679024",
           "razon_social": "TERRA DIROMA S.R.L.",
           "score": 0.7,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_71f3594833a4",
+      "agency_label_redacted": "CENTURY 21 Global Providence",
+      "listing_count": 66,
+      "source": "c21",
+      "candidates": [
+        {
+          "nit": "390114025",
+          "razon_social": "GLOBAL PROVIDENCE S.R.L.",
+          "score": 0.97,
           "reason": "distinctive_token_overlap"
         }
       ]

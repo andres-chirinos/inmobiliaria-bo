@@ -14,7 +14,7 @@ tags:
 status: draft
 generated:
   by: inmobiliaria-bo-etl/0.1
-  at: '2026-12-25T00:42:25Z'
+  at: '2026-12-27T10:10:00Z'
 sources:
 - id: svc-renapsi-emp
   resource: /services/renapsi_empresas.md
@@ -30,7 +30,7 @@ x-odkn:
   coverage:
     temporal:
       start: '2026-12-24'
-      end: '2026-12-24'
+      end: '2026-12-27'
       accrual_periodicity: P7D
     spatial_bbox:
     - -69.64
@@ -51,14 +51,14 @@ x-odkn:
     title: Table Schema v2.0 de renapsi_empresas (10 columnas)
   distributions:
   - ref: https://raw.githubusercontent.com/andres-chirinos/inmobiliaria-bo/main/data/renapsi_empresas.parquet
-    sha256: b1e212f5ec7c7d108a20c50c8e7ba795b48486b7f05b8afa8878b05836daa9e8
-    byte_size: 7035
+    sha256: ed53e01bfe2e9af3fcf0325e66086b538e72b4d3e2be685fc7673e158f15339e
+    byte_size: 7127
     media_type: application/vnd.apache.parquet
     format: parquet
     title: Snapshot corporativo RENAPSI (Parquet ZSTD)
   - ref: https://raw.githubusercontent.com/andres-chirinos/inmobiliaria-bo/main/data/renapsi_empresas.csv
-    sha256: 631941e6e5abdb7dd4c1dd72c478152a01e6cef86927684488144d49c7e5ee14
-    byte_size: 12892
+    sha256: 3dd17ec984c7e2fae7d536785dc9ecf0208d170a426a0af1675bbb5082ad888d
+    byte_size: 13156
     media_type: text/csv
     format: csv
     title: Snapshot corporativo RENAPSI (CSV UTF-8 sin BOM, LF)
