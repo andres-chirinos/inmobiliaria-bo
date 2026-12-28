@@ -26,7 +26,7 @@
     "pii_redacted_agency_phones": 1
   },
   "crosswalk": {
-    "total_listings": 26570,
+    "total_listings": 26529,
     "empty_agency_listings": 768,
     "total_distinct_agencies": 1021,
     "matched_1_to_1": 1,
@@ -34,13 +34,13 @@
     "unmatched_1_to_0": 1020,
     "ambiguous_collisions": 0,
     "covered_listings_count": 11,
-    "covered_listings_pct": 0.0414
+    "covered_listings_pct": 0.0415
   },
   "fuzzy_candidates": [
     {
       "agency_code": "ag_7443a5cafcaf",
       "agency_label_redacted": "CENTURY 21 Rita Quiroga",
-      "listing_count": 245,
+      "listing_count": 240,
       "source": "c21",
       "candidates": [
         {
@@ -54,7 +54,7 @@
     {
       "agency_code": "ag_afa6f103d462",
       "agency_label_redacted": "CENTURY 21 Forza",
-      "listing_count": 208,
+      "listing_count": 209,
       "source": "c21",
       "candidates": [
         {
