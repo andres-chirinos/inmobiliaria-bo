@@ -8,7 +8,7 @@
       "distribution_ref": "crosswalks/agencias_listings_renapsi.csv",
       "contract_ref": "crosswalks/agencias_listings_renapsi.schema.json",
       "connector_id": "duckdb-tabular",
-      "max_bytes_hint": 153298
+      "max_bytes_hint": 153148
     }
   ]
 }

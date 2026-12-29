@@ -13,7 +13,7 @@ tags:
 status: draft
 generated:
   by: inmobiliaria-bo-etl/0.1
-  at: '2026-12-27T10:10:00Z'
+  at: '2026-12-29T14:26:02Z'
 sources:
 - id: dp-crosswalk
   resource: /crosswalks/datapackage.yaml
@@ -38,9 +38,9 @@ x-odkn:
     standard: tableschema/2.0
   distributions:
   - path: /crosswalks/agencias_listings_renapsi.csv
-    sha256: 735ecc82da1acb3bda7c3a287afa00e4ac3bb974cdf29abf61cba8361a619a3e
+    sha256: 76ff2dddada05f3cfa1ec0f497dca1fc30d10e3e7f038b17f63b54396bba2b1a
     media_type: text/csv
-    byte_size: 76649
+    byte_size: 76574
   lineage:
   - relation: prov:used
     path: /classifications/agencias_listings.md

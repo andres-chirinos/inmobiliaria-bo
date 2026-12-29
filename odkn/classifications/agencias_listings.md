@@ -13,7 +13,7 @@ tags:
 status: draft
 generated:
   by: inmobiliaria-bo-etl/0.1
-  at: '2026-12-27T10:10:00Z'
+  at: '2026-12-29T14:26:02Z'
 sources:
 - id: cls-renapsi-dp
   resource: /classifications/renapsi_datapackage.yaml
@@ -32,9 +32,9 @@ x-odkn:
     standard: tableschema/2.0
   distributions:
   - path: /classifications/agencias_listings.csv
-    sha256: d4b8917e56021009745a32eeb2a88c81e027006a57c202fc455f2622113c6af8
+    sha256: 947a06f7300e259a33ba08850671e875016830aa6d897bbe43e43ad71c843817
     media_type: text/csv
-    byte_size: 52345
+    byte_size: 52302
   lineage:
   - relation: prov:wasDerivedFrom
     path: /datasets/listings.md
