@@ -26,7 +26,7 @@
     "pii_redacted_agency_phones": 1
   },
   "crosswalk": {
-    "total_listings": 26550,
+    "total_listings": 26529,
     "empty_agency_listings": 758,
     "total_distinct_agencies": 1020,
     "matched_1_to_1": 1,
@@ -34,13 +34,13 @@
     "unmatched_1_to_0": 1019,
     "ambiguous_collisions": 0,
     "covered_listings_count": 11,
-    "covered_listings_pct": 0.0414
+    "covered_listings_pct": 0.0415
   },
   "fuzzy_candidates": [
     {
       "agency_code": "ag_7443a5cafcaf",
       "agency_label_redacted": "CENTURY 21 Rita Quiroga",
-      "listing_count": 239,
+      "listing_count": 240,
       "source": "c21",
       "candidates": [
         {
@@ -150,28 +150,28 @@
       ]
     },
     {
-      "agency_code": "ag_6d1d37db8f24",
-      "agency_label_redacted": "CENTURY 21 BluRealty",
-      "listing_count": 36,
+      "agency_code": "ag_f63e85f33185",
+      "agency_label_redacted": "CENTURY 21 Futuro",
+      "listing_count": 37,
       "source": "c21",
       "candidates": [
         {
-          "nit": "410648021",
-          "razon_social": "BLUREALTY BOLIVIA S.R.L.",
+          "nit": "306590020",
+          "razon_social": "TIERRA FUTURO S.R.L.",
           "score": 0.85,
           "reason": "distinctive_token_overlap"
         }
       ]
     },
     {
-      "agency_code": "ag_f63e85f33185",
-      "agency_label_redacted": "CENTURY 21 Futuro",
-      "listing_count": 36,
+      "agency_code": "ag_6d1d37db8f24",
+      "agency_label_redacted": "CENTURY 21 BluRealty",
+      "listing_count": 35,
       "source": "c21",
       "candidates": [
         {
-          "nit": "306590020",
-          "razon_social": "TIERRA FUTURO S.R.L.",
+          "nit": "410648021",
+          "razon_social": "BLUREALTY BOLIVIA S.R.L.",
           "score": 0.85,
           "reason": "distinctive_token_overlap"
         }
