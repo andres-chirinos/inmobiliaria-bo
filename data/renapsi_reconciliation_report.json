@@ -26,21 +26,21 @@
     "pii_redacted_agency_phones": 1
   },
   "crosswalk": {
-    "total_listings": 26529,
-    "empty_agency_listings": 758,
+    "total_listings": 26402,
+    "empty_agency_listings": 723,
     "total_distinct_agencies": 1020,
     "matched_1_to_1": 1,
     "matched_n_to_1": 0,
     "unmatched_1_to_0": 1019,
     "ambiguous_collisions": 0,
     "covered_listings_count": 11,
-    "covered_listings_pct": 0.0415
+    "covered_listings_pct": 0.0417
   },
   "fuzzy_candidates": [
     {
       "agency_code": "ag_7443a5cafcaf",
       "agency_label_redacted": "CENTURY 21 Rita Quiroga",
-      "listing_count": 240,
+      "listing_count": 238,
       "source": "c21",
       "candidates": [
         {
@@ -54,7 +54,7 @@
     {
       "agency_code": "ag_afa6f103d462",
       "agency_label_redacted": "CENTURY 21 Forza",
-      "listing_count": 206,
+      "listing_count": 205,
       "source": "c21",
       "candidates": [
         {
@@ -96,7 +96,7 @@
     {
       "agency_code": "ag_699aa0346cea",
       "agency_label_redacted": "CENTURY 21 Terra",
-      "listing_count": 81,
+      "listing_count": 84,
       "source": "c21",
       "candidates": [
         {
@@ -150,20 +150,6 @@
       ]
     },
     {
-      "agency_code": "ag_f63e85f33185",
-      "agency_label_redacted": "CENTURY 21 Futuro",
-      "listing_count": 37,
-      "source": "c21",
-      "candidates": [
-        {
-          "nit": "306590020",
-          "razon_social": "TIERRA FUTURO S.R.L.",
-          "score": 0.85,
-          "reason": "distinctive_token_overlap"
-        }
-      ]
-    },
-    {
       "agency_code": "ag_6d1d37db8f24",
       "agency_label_redacted": "CENTURY 21 BluRealty",
       "listing_count": 35,
@@ -178,9 +164,23 @@
       ]
     },
     {
+      "agency_code": "ag_f63e85f33185",
+      "agency_label_redacted": "CENTURY 21 Futuro",
+      "listing_count": 35,
+      "source": "c21",
+      "candidates": [
+        {
+          "nit": "306590020",
+          "razon_social": "TIERRA FUTURO S.R.L.",
+          "score": 0.85,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
       "agency_code": "ag_4fa4467f70e8",
       "agency_label_redacted": "Kevin Rojas Century 21",
-      "listing_count": 25,
+      "listing_count": 27,
       "source": "infocasas",
       "candidates": [
         {
