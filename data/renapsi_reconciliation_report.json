@@ -26,8 +26,8 @@
     "pii_redacted_agency_phones": 1
   },
   "crosswalk": {
-    "total_listings": 26402,
-    "empty_agency_listings": 723,
+    "total_listings": 26373,
+    "empty_agency_listings": 721,
     "total_distinct_agencies": 1020,
     "matched_1_to_1": 1,
     "matched_n_to_1": 0,
@@ -40,7 +40,7 @@
     {
       "agency_code": "ag_7443a5cafcaf",
       "agency_label_redacted": "CENTURY 21 Rita Quiroga",
-      "listing_count": 238,
+      "listing_count": 228,
       "source": "c21",
       "candidates": [
         {
@@ -96,7 +96,7 @@
     {
       "agency_code": "ag_699aa0346cea",
       "agency_label_redacted": "CENTURY 21 Terra",
-      "listing_count": 84,
+      "listing_count": 85,
       "source": "c21",
       "candidates": [
         {
@@ -152,7 +152,7 @@
     {
       "agency_code": "ag_6d1d37db8f24",
       "agency_label_redacted": "CENTURY 21 BluRealty",
-      "listing_count": 35,
+      "listing_count": 36,
       "source": "c21",
       "candidates": [
         {
