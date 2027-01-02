@@ -26,15 +26,15 @@
     "pii_redacted_agency_phones": 1
   },
   "crosswalk": {
-    "total_listings": 26373,
-    "empty_agency_listings": 721,
+    "total_listings": 25384,
+    "empty_agency_listings": 711,
     "total_distinct_agencies": 1020,
     "matched_1_to_1": 1,
     "matched_n_to_1": 0,
     "unmatched_1_to_0": 1019,
     "ambiguous_collisions": 0,
     "covered_listings_count": 11,
-    "covered_listings_pct": 0.0417
+    "covered_listings_pct": 0.0433
   },
   "fuzzy_candidates": [
     {
@@ -54,7 +54,7 @@
     {
       "agency_code": "ag_afa6f103d462",
       "agency_label_redacted": "CENTURY 21 Forza",
-      "listing_count": 205,
+      "listing_count": 204,
       "source": "c21",
       "candidates": [
         {
@@ -150,20 +150,6 @@
       ]
     },
     {
-      "agency_code": "ag_6d1d37db8f24",
-      "agency_label_redacted": "CENTURY 21 BluRealty",
-      "listing_count": 36,
-      "source": "c21",
-      "candidates": [
-        {
-          "nit": "410648021",
-          "razon_social": "BLUREALTY BOLIVIA S.R.L.",
-          "score": 0.85,
-          "reason": "distinctive_token_overlap"
-        }
-      ]
-    },
-    {
       "agency_code": "ag_f63e85f33185",
       "agency_label_redacted": "CENTURY 21 Futuro",
       "listing_count": 35,
@@ -172,6 +158,20 @@
         {
           "nit": "306590020",
           "razon_social": "TIERRA FUTURO S.R.L.",
+          "score": 0.85,
+          "reason": "distinctive_token_overlap"
+        }
+      ]
+    },
+    {
+      "agency_code": "ag_6d1d37db8f24",
+      "agency_label_redacted": "CENTURY 21 BluRealty",
+      "listing_count": 34,
+      "source": "c21",
+      "candidates": [
+        {
+          "nit": "410648021",
+          "razon_social": "BLUREALTY BOLIVIA S.R.L.",
           "score": 0.85,
           "reason": "distinctive_token_overlap"
         }
